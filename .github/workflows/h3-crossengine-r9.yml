@@ -1,0 +1,68 @@
+name: BrowserParity R9 Cross-engine WebTransport H3 Qualification
+on:
+  push:
+    branches:
+      - rdte/208-r9-h3-crossengine-20261209
+    paths:
+      - 'qa/h3_crossengine_r9.py'
+      - '.github/workflows/h3-crossengine-r9.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cross-engine-h3:
+    if: github.repository == 'SemperSupra/sempersupra.github.io'
+    runs-on: windows-2025
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [firefox, webkit]
+    env:
+      BP_R9_ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Pin immutable MIT-licensed quic-go donor
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: quic-go/webtransport-go
+          ref: 58c37d9b959d910e27145dd39f11df7382f9def4
+          path: donor
+          persist-credentials: false
+      - name: Go 1.26 pinned
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.26.0'
+          cache: false
+      - name: Compile exact owned loopback fixture
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force "donor\example\bpowned" | Out-Null
+          Copy-Item "qa\r8_h3_owned\*" "donor\example\bpowned\" -Force
+          Push-Location donor
+          try {
+            go test ./example/bpowned -count=1
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            go build -o ..\h3owned.exe ./example/bpowned
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } finally { Pop-Location }
+      - name: Install pinned browser
+        shell: pwsh
+        run: |
+          python -m venv .venv
+          & ".\.venv\Scripts\python.exe" -m pip install --disable-pip-version-check "playwright==1.62.0"
+          & ".\.venv\Scripts\python.exe" -m playwright install "$env:BP_R9_ENGINE"
+      - name: Qualify H3 stream or record API unavailable
+        shell: pwsh
+        run: |
+          & ".\.venv\Scripts\python.exe" qa/h3_crossengine_r9.py
+      - name: Preserve exact-engine grade
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: r9-webtransport-${{ matrix.engine }}
+          path: artifacts/r9-h3-crossengine/
+          if-no-files-found: warn
+          retention-days: 7
