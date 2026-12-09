@@ -51,6 +51,7 @@ def run(browser,case):
   assert layout["scrollWidth"]<=layout["innerWidth"]+2,"horizontal overflow"
   assert 0<=layout["featureY"]<height,"matrix below first viewport"
   assert layout["glyphWidth"]>1,"Thai glyph layout not demonstrated"
+  page.screenshot(path=str(OUT/(name+"-firstfold.png")),full_page=False)
   page.locator("#inventory-btn").focus()
   page.keyboard.press("Tab")
   assert page.locator("#active-btn").evaluate("(el)=>document.activeElement===el"),"keyboard tab order"
@@ -58,7 +59,12 @@ def run(browser,case):
   assert page.locator("#readiness-list li").count()==10
   after=json.loads(page.locator("#capabilities-report").text_content())
   assert all(f["status"]=="NOT_RUN" for f in after["features"]),"advisory promoted unrun feature"
-  page.screenshot(path=str(OUT/(name+".png")),full_page=False)
+  page.screenshot(path=str(OUT/(name+"-readiness.png")),full_page=False)
+  firstAdvice=page.locator("#readiness-list li").first.inner_text()
+  if lang in ("de","th") and "Basic interactive SPA" in firstAdvice:
+   RECEIPT.setdefault("findings",[]).append({"name":name,"kind":"PROFILE_ADVICE_ENGLISH_FALLBACK","severity":"LOCALIZATION_GAP"})
+  page.evaluate("window.scrollTo(0,0)")
+  page.screenshot(path=str(OUT/(name+"-after-assessment-firstfold.png")),full_page=False)
   try:RECEIPT["ariaSample"]=page.locator("#readiness-section").aria_snapshot()[:600]
   except Exception as e:RECEIPT["ariaError"]=type(e).__name__
   return {"name":name,"status":"PASS","lang":lang,"viewport":str(width)+"x"+str(height),
