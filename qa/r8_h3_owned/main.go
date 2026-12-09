@@ -35,6 +35,8 @@ const (
  expectedMessage = "ping:lab-001"
  responseMessage = "pong:lab-001"
  maxMessageBytes = 64
+ expectedDatagram = "datagram:lab-001"
+ responseDatagram = "datagram-ack:lab-001"
 )
 
 func originAllowed(r *http.Request) bool {
@@ -85,6 +87,8 @@ func browserHandler(hash string) http.HandlerFunc {
  }
 }
 
+func validDatagram(input []byte) bool { return len(input)==len(expectedDatagram) && string(input)==expectedDatagram }
+
 func handleSession(sess *webtransport.Session){
  ctx,cancel:=context.WithTimeout(sess.Context(),6*time.Second)
  defer cancel()
@@ -99,8 +103,13 @@ func handleSession(sess *webtransport.Session){
  }
  if _,err=str.Write([]byte(responseMessage));err!=nil{return}
  _=str.Close()
- // The application sends a bounded single synthetic response then retires.
- // Give QUIC a chance to deliver stream FIN before closing the session.
+ // After the reliable bidirectional stream completes, exercise a separate
+ // unreliable QUIC datagram channel. No retries or reliability promise.
+ datagram,err:=sess.ReceiveDatagram(ctx)
+ if err!=nil{return}
+ if !validDatagram(datagram){return}
+ if err=sess.SendDatagram([]byte(responseDatagram));err!=nil{return}
+ // Let the datagram be transmitted before the session retires.
  select {case <-ctx.Done():case <-time.After(150*time.Millisecond):}
 }
 
