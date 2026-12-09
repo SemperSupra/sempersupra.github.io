@@ -4,17 +4,40 @@
 (function (global) {
   'use strict';
 
-  const SCHEMA = 'browserparity.reachability/v1';
+  const SCHEMA = 'browserparity.reachability/v2';
   const GITHUB_CORS_URL = 'https://api.github.com/zen';
-  const TARGETS = Object.freeze([
+  // Public entry points only; all DoD/DAF targets are OPERATOR_REPORTED manual checks.
+  // No fetch/ping/scanning of any managed service from this public-origin SPA.
+  const PUBLIC_TARGETS = Object.freeze([
     {id: 'github', name: 'GitHub', url: 'https://github.com/'},
     {id: 'github-editor', name: 'GitHub web editor', url: 'https://github.dev/'},
     {id: 'gmail', name: 'Gmail', url: 'https://mail.google.com/'},
     {id: 'colab', name: 'Google Colab', url: 'https://colab.research.google.com/'},
     {id: 'kaggle', name: 'Kaggle', url: 'https://www.kaggle.com/'},
     {id: 'cloudflare', name: 'Cloudflare dashboard', url: 'https://dash.cloudflare.com/'},
-    {id: 'example', name: 'Example.com (public control)', url: 'https://example.com/'}
-  ].map(Object.freeze));
+    {id: 'example', name: 'Example.com (public control)', url: 'https://example.com/'},
+    {id: 'google-calendar', name: 'Google Calendar', url: 'https://calendar.google.com/'},
+    {id: 'vscode-web', name: 'VS Code for the Web', url: 'https://vscode.dev/'},
+    {id: 'google-jules', name: 'Google Jules', url: 'https://jules.google.com/'},
+    {id: 'apps-script', name: 'Google Apps Script', url: 'https://script.google.com/'}
+  ].map(t => Object.freeze({...t, group:'public'})));
+  const WORK_TARGETS = Object.freeze([
+    {id:'dod365-portal', name:'DoD365 — apps portal', url:'https://portal.apps.mil/'},
+    {id:'dod365-webmail', name:'DoD365 — webmail', url:'https://webmail.apps.mil/'},
+    {id:'dod365-teams', name:'DoD365 — Teams', url:'https://dod.teams.microsoft.us/'},
+    {id:'dod365-sharepoint', name:'DoD365 — SharePoint (work tenant)', url:null},
+    {id:'dod365-planner', name:'DoD365 — Planner (work tenant)', url:null},
+    {id:'dod365-powerapps', name:'DoD365 — Power Apps (work tenant)', url:null},
+    {id:'myvector', name:'MyVector', url:'https://myvector.us.af.mil/myvector/Home'},
+    {id:'myfss', name:'myFSS', url:'https://myfss.us.af.mil/'},
+    {id:'leaveweb', name:'LeaveWeb', url:'https://leave.af.mil/'},
+    {id:'mhsgenesis', name:'MHS GENESIS Patient Portal', url:'https://my.mhsgenesis.health.mil/'},
+    {id:'myimr', name:'MyIMR / ASIMS', url:'https://asimsimr.health.mil/imr/MyIMR.aspx'},
+    {id:'advana', name:'ADVANA', url:'https://advana.data.mil/'},
+    {id:'genai-mil', name:'GenAI.mil', url:'https://genai.mil/'},
+    {id:'asksage', name:'Ask Sage (approved work tenant)', url:null}
+  ].map(t => Object.freeze({...t, group:'work'})));
+  const TARGETS = Object.freeze([...PUBLIC_TARGETS, ...WORK_TARGETS]);
   const NAV = Object.freeze(['UNKNOWN', 'REACHABLE', 'BLOCKED', 'INCONCLUSIVE']);
   const INTERACTION = Object.freeze(['NOT_TESTED', 'WORKS', 'FAILS', 'INCONCLUSIVE']);
   const I18N = Object.freeze({
@@ -28,6 +51,9 @@
       apiButton: 'Test public GitHub API (CORS)',
       sitesTitle: 'Manual site observations',
       sitesHelp: 'Open one site at a time, return here, and record what you actually observed. Do not edit or submit account data merely to test interaction.',
+      workTitle: 'DoD / DAF work applications — manual observation only',
+      workHelp: 'Only use these links where permitted. The census NEVER fetches work-system URLs or inspects authentication. For tenant-specific sites, use your approved bookmark; record only navigation and basic UI behavior, not account, CUI or medical details. Results remain local and should not be transferred without approval.',
+      markBookmark: 'I opened it from an approved bookmark',
       open: 'Open site', navigation: 'Could you load the site?', interaction: 'Could you use its basic interface?', report: 'Local, unsent JSON report',
       UNKNOWN: 'Not assessed', REACHABLE: 'Loaded', BLOCKED: 'Blocked / failed to load', INCONCLUSIVE: 'Unsure',
       NOT_TESTED: 'Not tested', WORKS: 'UI responded', FAILS: 'UI did not respond',
@@ -42,6 +68,9 @@
       localHelp: 'Keine automatischen Anfragen. Der CORS-Test kontaktiert erst nach Klick die öffentliche, nicht authentifizierte GitHub-REST-API. Fehler sind unklar, kein Beweis einer Sperre.',
       localButton: 'Datei derselben Herkunft prüfen', apiButton: 'Öffentliche GitHub-API prüfen (CORS)',
       sitesTitle: 'Manuelle Website-Beobachtungen', sitesHelp: 'Jeweils eine Website öffnen, zurückkehren und das tatsächlich Beobachtete erfassen. Keine Kontodaten nur zu Testzwecken ändern.',
+      workTitle: 'DoD-/DAF-Dienstanwendungen – nur manuelle Beobachtung',
+      workHelp: 'Nur soweit erlaubt öffnen. Diese Seite stellt keine Anfragen an Dienstanwendungen und prüft keine Anmeldung. Mandantenspezifische Anwendungen über genehmigte Lesezeichen öffnen. Nur Navigation/Bedienbarkeit beurteilen; keine Konto-, CUI- oder Gesundheitsdaten erfassen oder ohne Genehmigung weitergeben.',
+      markBookmark: 'Über ein genehmigtes Lesezeichen geöffnet',
       open: 'Website öffnen', navigation: 'Wurde die Website geladen?', interaction: 'War die Oberfläche bedienbar?', report: 'Lokaler, nicht versendeter JSON-Bericht',
       UNKNOWN: 'Nicht geprüft', REACHABLE: 'Geladen', BLOCKED: 'Blockiert / nicht geladen', INCONCLUSIVE: 'Unklar',
       NOT_TESTED: 'Nicht getestet', WORKS: 'Bedienung funktioniert', FAILS: 'Bedienung fehlgeschlagen',
@@ -56,6 +85,9 @@
       localHelp: 'ไม่มีการส่งคำขออัตโนมัติ การทดสอบ CORS จะติดต่อ GitHub REST API สาธารณะหลังจากกดปุ่ม ข้อผิดพลาดไม่ได้พิสูจน์ว่าเว็บไซต์ถูกบล็อก',
       localButton: 'ทดสอบไฟล์ต้นทางเดียวกัน', apiButton: 'ทดสอบ GitHub API สาธารณะ (CORS)',
       sitesTitle: 'บันทึกผลการเปิดเว็บไซต์ด้วยตนเอง', sitesHelp: 'เปิดครั้งละเว็บไซต์ จากนั้นกลับมาบันทึกสิ่งที่พบจริง ไม่ต้องแก้ไขข้อมูลบัญชีเพื่อทดสอบ',
+      workTitle: 'เว็บไซต์งาน DoD / DAF — บันทึกผลด้วยตนเองเท่านั้น',
+      workHelp: 'เปิดเฉพาะเมื่อได้รับอนุญาต หน้านี้ไม่ส่งคำขอไปยังเว็บไซต์งานและไม่ตรวจสอบบัญชี ใช้บุ๊กมาร์กที่ได้รับอนุมัติสำหรับเว็บไซต์เฉพาะหน่วยงาน บันทึกเพียงการเปิดและการใช้งานพื้นฐาน ห้ามบันทึกข้อมูลบัญชี CUI หรือข้อมูลสุขภาพ และห้ามส่งผลออกไปโดยไม่ได้รับอนุญาต',
+      markBookmark: 'เปิดผ่านบุ๊กมาร์กที่ได้รับอนุญาตแล้ว',
       open: 'เปิดเว็บไซต์', navigation: 'เว็บไซต์โหลดได้หรือไม่?', interaction: 'ใช้งานส่วนติดต่อได้หรือไม่?', report: 'รายงาน JSON ภายในหน้านี้ ไม่ส่งออก',
       UNKNOWN: 'ยังไม่ตรวจสอบ', REACHABLE: 'โหลดได้', BLOCKED: 'ถูกบล็อก / โหลดไม่ได้', INCONCLUSIVE: 'ไม่แน่ใจ',
       NOT_TESTED: 'ยังไม่ทดสอบ', WORKS: 'โต้ตอบได้', FAILS: 'โต้ตอบไม่ได้',
@@ -94,7 +126,7 @@
         sameOrigin: {...state.sameOrigin, evidence: 'LOCAL_BROWSER_OBSERVATION'},
         corsGithub: {...state.corsGithub, evidence: 'CORS_OBSERVATION_NOT_SITE_INTERACTION'}
       },
-      sites: TARGETS.map(t => ({id:t.id, url:t.url, ...state.sites[t.id], evidence:'OPERATOR_REPORTED'}))
+      sites: TARGETS.map(t => ({id:t.id, group:t.group, url:t.url, ...state.sites[t.id], evidence:'OPERATOR_REPORTED'}))
     };
   }
   async function checkFetch(fetchImpl, kind, timeoutMs = 4000, Controller = global.AbortController) {
@@ -122,6 +154,7 @@
   function init(document, fetchImpl) {
     const state = makeState();
     const root = document.getElementById('sites');
+    const workRoot = document.getElementById('work-sites');
     const output = document.getElementById('report-json');
     const language = document.getElementById('language');
     const localStatus = document.getElementById('same-origin-status');
@@ -133,7 +166,9 @@
     for (const t of TARGETS) {
       const row = make('article', null, 'site');
       const title = make('h3', t.name);
-      const link = make('a'); link.href=t.url;link.target='_blank';link.rel='noopener noreferrer';link.referrerPolicy='no-referrer';
+      const link = make(t.url ? 'a' : 'button');
+      if (t.url) {link.href=t.url;link.target='_blank';link.rel='noopener noreferrer';link.referrerPolicy='no-referrer';}
+      else {link.type='button';}
       link.addEventListener('click',() => {markOpen(state,t.id);updateReport();});
       const navLabel=make('label'), nav=make('select'), interactionLabel=make('label'), interaction=make('select');
       nav.id='nav-'+t.id;interaction.id='interaction-'+t.id;
@@ -144,12 +179,12 @@
       nav.addEventListener('change',()=>{markNavigation(state,t.id,nav.value);interaction.value=state.sites[t.id].interaction;interaction.disabled=nav.value!=='REACHABLE';updateReport();});
       interaction.addEventListener('change',()=>{markInteraction(state,t.id,interaction.value);updateReport();});
       row.append(title,link,attempted,navLabel,nav,interactionLabel,interaction);
-      root.append(row);rows.push({t,link,navLabel,nav,interactionLabel,interaction,attempted});
+      (t.group === 'work' ? workRoot : root).append(row);rows.push({t,link,navLabel,nav,interactionLabel,interaction,attempted});
     }
     function translate(){
       const dict=currentText();document.documentElement.lang=language.value;
       for(const element of document.querySelectorAll('[data-i18n]')){element.textContent=dict[element.dataset.i18n]||'';}
-      for(const r of rows){r.link.textContent=dict.open;r.navLabel.textContent=dict.navigation;r.interactionLabel.textContent=dict.interaction;
+      for(const r of rows){r.link.textContent=r.t.url?dict.open:dict.markBookmark;r.navLabel.textContent=dict.navigation;r.interactionLabel.textContent=dict.interaction;
         [...r.nav.options].forEach(o=>{o.textContent=dict[o.value]||o.value;});
         [...r.interaction.options].forEach(o=>{o.textContent=dict[o.value]||o.value;});
         r.attempted.textContent=state.sites[r.t.id].openAttempted?dict.attempted:dict.pending;}
@@ -168,7 +203,7 @@
     document.getElementById('github-cors-button').addEventListener('click',()=>run('github-cors-button','github-cors','corsGithub',corsStatus));
     translate();return state;
   }
-  const api = {SCHEMA,TARGETS,NAV,INTERACTION,I18N,makeState,markOpen,markNavigation,markInteraction,report,checkFetch,init};
+  const api = {SCHEMA,PUBLIC_TARGETS,WORK_TARGETS,TARGETS,NAV,INTERACTION,I18N,makeState,markOpen,markNavigation,markInteraction,report,checkFetch,init};
   if (typeof module !== 'undefined' && module.exports) module.exports=api;
   if (global.document && global.document.getElementById('sites')) init(global.document,global.fetch?.bind(global));
 })(typeof globalThis === 'object' ? globalThis : this);
