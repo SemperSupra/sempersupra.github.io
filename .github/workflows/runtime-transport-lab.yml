@@ -1,0 +1,49 @@
+name: BrowserParity Public Synthetic Transport Interoperability RDT&E
+on:
+  push:
+    branches:
+      - rdte/208-public-transport-lab-20261209
+    paths:
+      - 'qa/transport_loopback.py'
+      - 'qa/transport_loopback_test.py'
+      - '.github/workflows/runtime-transport-lab.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-negatives:
+    if: github.repository == 'SemperSupra/sempersupra.github.io'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Run isolated protocol and Origin negatives
+        run: python3 qa/transport_loopback_test.py
+  native-browser:
+    if: github.repository == 'SemperSupra/sempersupra.github.io'
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install pinned public-only Chromium
+        shell: pwsh
+        run: |
+          python -m venv .venv
+          & ".\.venv\Scripts\python.exe" -m pip install --disable-pip-version-check "playwright==1.62.0"
+          & ".\.venv\Scripts\python.exe" -m playwright install chromium
+      - name: Run disposable loopback HTTP/SSE/WebSocket fixture
+        shell: pwsh
+        run: |
+          & ".\.venv\Scripts\python.exe" qa/transport_loopback.py
+      - name: Preserve synthetic receipts and visual proof
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: transport-loopback-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/transport-loopback-r5/
+          if-no-files-found: warn
+          retention-days: 7
