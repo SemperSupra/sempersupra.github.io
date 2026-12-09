@@ -1,6 +1,8 @@
 """Pure source negatives for public-only loopback transport fixtures."""
 import base64
 import io
+import http.client
+import threading
 import json
 import unittest
 import transport_loopback as x
@@ -48,6 +50,33 @@ class FixtureNegativeTests(unittest.TestCase):
     def test_fragmented_or_reserved_opcode_refused(self):
         with self.assertRaises(ValueError):
             x.parse_client_frame(io.BytesIO(b'\x41\x81\x00\x00\x00\x00x'))
+
+    def test_actual_loopback_host_origin_and_handshake_denials(self):
+        server=x.ThreadingHTTPServer(('127.0.0.1',0),x.Handler)
+        server.daemon_threads=True
+        thread=threading.Thread(target=server.serve_forever,daemon=True)
+        thread.start()
+        port=server.server_address[1]
+        def request(path,headers):
+            c=http.client.HTTPConnection('127.0.0.1',port,timeout=3)
+            try:
+                c.request('GET',path,headers=headers)
+                r=c.getresponse()
+                r.read()
+                return r.status
+            finally:
+                c.close()
+        try:
+            h={'Host':f'127.0.0.1:{port}'}
+            self.assertEqual(request('/read',h),200)
+            self.assertEqual(request('/read',{'Host':'other.example'}),403)
+            self.assertEqual(request('/ws',{**h,'Origin':'http://elsewhere.example','Upgrade':'websocket','Connection':'Upgrade'}),403)
+            self.assertEqual(request('/ws',{**h,'Origin':f'http://127.0.0.1:{port}','Upgrade':'websocket','Connection':'Upgrade','Sec-WebSocket-Version':'13','Sec-WebSocket-Key':'bad'}),400)
+            self.assertEqual(request('/unlisted',h),404)
+        finally:
+            server.shutdown()
+            thread.join(timeout=3)
+            server.server_close()
 
     def test_bad_opcodes_refused(self):
         with self.assertRaises(ValueError):
