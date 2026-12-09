@@ -5,6 +5,7 @@ import json
 import unittest
 import transport_loopback as x
 
+
 class FixtureNegativeTests(unittest.TestCase):
     def test_exact_origin(self):
         self.assertTrue(x.canonical_ws_origin('http://127.0.0.1:12345',12345))
