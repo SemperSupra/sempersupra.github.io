@@ -7,6 +7,7 @@ import socket
 import socketserver
 import struct
 import threading
+import time
 
 WIDTH, HEIGHT = 64, 48
 PIXEL_FORMAT = struct.pack('!BBBBHHHBBBxxx',32,24,0,1,255,255,255,16,8,0)
@@ -39,6 +40,8 @@ class Handler(socketserver.BaseRequestHandler):
             exact(conn,1)
             conn.sendall(struct.pack('!HH', WIDTH,HEIGHT)+PIXEL_FORMAT+struct.pack('!I',len(NAME))+NAME)
             trace('RFB_INITIALIZED',peer='isolated-container')
+            frames=0
+            last_frame_at=0.0
             while True:
                 message=conn.recv(1)
                 if not message:return
@@ -50,8 +53,19 @@ class Handler(socketserver.BaseRequestHandler):
                     exact(conn,size*4)
                 elif kind==3:
                     exact(conn,9)
+                    if frames>=512:
+                        trace('RFB_FRAME_BUDGET_EXHAUSTED',frames=frames)
+                        return
+                    # A synthetic unpaced server previously generated ~49k
+                    # full-frame updates within seconds. Cap at 20 FPS to
+                    # avoid turning the qualification fixture into a load test.
+                    pause=max(0.0,0.05-(time.monotonic()-last_frame_at))
+                    if pause:time.sleep(pause)
                     conn.sendall(b'\x00\x00\x00\x01'+struct.pack('!HHHHi',0,0,WIDTH,HEIGHT,0)+FRAME)
-                    trace('RFB_UPDATE_SENT',bytes=len(FRAME))
+                    last_frame_at=time.monotonic()
+                    frames+=1
+                    if frames==1 or frames%10==0:
+                        trace('RFB_UPDATE_SENT',frames=frames,bytes=len(FRAME))
                 elif kind==4:exact(conn,7)
                 elif kind==5:exact(conn,5)
                 elif kind==6:
