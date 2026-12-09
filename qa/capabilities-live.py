@@ -116,6 +116,7 @@ with sync_playwright() as pw:
         check('Explicit functional tests — core 11 synthetic capabilities', functional)
 
         def storage():
+            page.locator('#storage-guide > summary').click()
             page.locator('#storage-consent').check()
             assert page.locator('#storage-btn').is_enabled()
             page.locator('#storage-btn').click()
@@ -124,6 +125,7 @@ with sync_playwright() as pw:
             expected=['local_storage','session_storage','indexed_db','cache_storage']
             status_by={x['id']:x['status'] for x in r['features']}
             assert all(status_by[k]=='VERIFIED' for k in expected),{k:status_by[k] for k in expected}
+            page.locator('#storage-guide > summary').click()  # return to compact mode
             # Never enumerate user data; synthetic disposable profile created by this run.
             return {'temporary_storage_verified':expected,'cleanup':'reported verified by in-page test'}
         check('Opt-in synthetic temporary storage roundtrips and cleanup', storage)
@@ -149,11 +151,16 @@ with sync_playwright() as pw:
 
         def mobile():
             page.set_viewport_size({'width':390,'height':844})
+            page.evaluate('window.scrollTo(0,0)')
             assert page.locator('#inventory-btn').is_visible()
+            assert page.locator('.caution').is_visible()
+            assert page.locator('details.guidance').evaluate('(e) => !e.open')
             assert page.locator('#feature-summary').is_visible()
             assert page.locator('#capability-groups tbody tr').count() == 100
+            first=page.locator('#capability-groups details.feature-group').first.bounding_box()
+            assert first and first['y'] >= 0 and first['y'] < 844, first
             page.screenshot(path=str(OUT/'mobile.png'),full_page=False)
-            return {'viewport':'390x844', 'file':'mobile.png'}
+            return {'viewport':'390x844', 'first_group_top':round(first['y'],1), 'file':'mobile.png'}
         check('Mobile capability matrix and visual evidence', mobile)
 
         def no_external():
