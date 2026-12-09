@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>BrowserParity — Reachability and interaction census</title>
+  <style>
+    :root{font:16px/1.5 system-ui,-apple-system,Segoe UI,Arial,sans-serif;color-scheme:light dark}
+    body{max-width:980px;margin:0 auto;padding:1.25rem}
+    a{color:inherit;text-underline-offset:.2rem}
+    button,select{font:inherit;padding:.45rem;max-width:100%}
+    button{cursor:pointer}
+    fieldset{margin:1rem 0;padding:1rem;border:1px solid #888;border-radius:.5rem}
+    legend{font-weight:700}
+    .site{border:1px solid #888;border-radius:.5rem;padding:1rem;margin:.75rem 0;display:grid;gap:.45rem}
+    .site h3{margin:0}
+    .site label{font-weight:600}
+    .muted,small{opacity:.8}
+    .tests{display:grid;gap:.75rem;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+    .tests>div{border:1px solid #888;padding:1rem;border-radius:.5rem}
+    pre{padding:1rem;border:1px solid #888;border-radius:.5rem;overflow-wrap:anywhere;white-space:pre-wrap;max-height:28rem;overflow:auto}
+    .caution{border-inline-start:4px solid #aa6700;padding:.6rem 1rem}
+    :focus-visible{outline:3px solid #2563eb;outline-offset:3px}
+  </style>
+  <script defer src="reachability.js"></script>
+</head>
+<body>
+  <nav><a href="index.html">Runtime census home</a></nav>
+  <label for="language">Language / Sprache / ภาษา</label>
+  <select id="language"><option value="en">English</option><option value="de">Deutsch</option><option value="th">ไทย</option></select>
+  <h1 data-i18n="title">Reachability and interaction census</h1>
+  <p data-i18n="intro"></p>
+  <p class="caution" data-i18n="caution"></p>
+  <section aria-labelledby="local-heading">
+    <h2 id="local-heading" data-i18n="localTitle"></h2>
+    <p data-i18n="localHelp"></p>
+    <div class="tests">
+      <div><button id="same-origin-button" data-i18n="localButton" type="button"></button><p id="same-origin-status" role="status">Not run</p></div>
+      <div><button id="github-cors-button" data-i18n="apiButton" type="button"></button><p id="github-cors-status" role="status">Not run</p></div>
+    </div>
+  </section>
+  <section aria-labelledby="sites-heading">
+    <h2 id="sites-heading" data-i18n="sitesTitle"></h2>
+    <p data-i18n="sitesHelp"></p>
+    <div id="sites"></div>
+  </section>
+  <section aria-labelledby="report-heading">
+    <h2 id="report-heading" data-i18n="report"></h2>
+    <pre id="report-json" aria-live="polite"></pre>
+  </section>
+</body>
+</html>
