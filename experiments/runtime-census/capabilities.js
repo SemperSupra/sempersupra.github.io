@@ -347,6 +347,7 @@
       document.getElementById('feature-summary').textContent=`${r.total} feature checks · ${Object.entries(counts).map(([k,v])=>`${k}: ${v}`).join(' · ')}`;
       for(const item of rows){const t=s.results[item.feature.id];item.result.textContent=t.status;item.result.dataset.status=t.status;}
       pre.textContent=JSON.stringify(r,null,2);filterRows();
+      if(global.BPCapabilityI18n)global.BPCapabilityI18n.apply(document,document.getElementById('capability-language')?.value||'en');
     }
     function filterRows(){
       const q=filter.value.trim().toLowerCase();for(const r of rows)r.tr.hidden=!!q&&!`${r.feature.label} ${r.feature.api} ${r.feature.group}`.toLowerCase().includes(q);

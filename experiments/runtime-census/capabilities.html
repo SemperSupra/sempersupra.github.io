@@ -37,37 +37,49 @@
     :focus-visible{outline:3px solid #2563eb;outline-offset:3px}
     @media(max-width:520px){body{padding:.7rem}table{font-size:.87rem}th:last-child,td:last-child{width:100px;padding:.4rem}}
   </style>
+  <script defer src="capabilities-i18n.js"></script>
   <script defer src="capabilities.js"></script>
+  <script defer src="readiness.js"></script>
 </head>
 <body>
-  <nav class="links"><a href="index.html">Basic runtime test</a><a href="reachability.html">Website reachability census</a></nav>
-  <h1>SPA / PWA runtime capability census</h1>
-  <p class="caution"><strong>Local, manual checks.</strong> No credentials, uploads or work-data export. Only use where authorized.</p>
+  <nav class="links"><a href="index.html" data-i18n="basic">Basic runtime test</a><a href="reachability.html" data-i18n="reachability">Website reachability census</a></nav>
+  <label for="capability-language">Language / Sprache / ภาษา</label>
+  <select id="capability-language"><option value="en">English</option><option value="de">Deutsch</option><option value="th">ไทย</option></select>
+  <h1 data-i18n="title">SPA / PWA runtime capability census</h1>
+  <p class="caution" data-i18n="caution">Local manual checks only. No credentials, uploads or work-data export. Only use where authorized.</p>
   <details class="guidance">
-    <summary>Test scope and safety instructions</summary>
-    <p>No network scanning, account inspection, service-worker registration, permission prompts, credentials, or automatic result export. Never transfer work-environment results outside your organization without authorization.</p>
-    <p>API presence is not functional verification. Public Chromium results do not qualify Menlo. All functional checks use same-origin fixtures and small in-memory operations; no third-party website requests.</p>
-    <p>Temporary storage tests require separate consent. Cleanup is attempted, but abandoned storage can remain after a forced browser termination.</p>
+    <summary data-i18n="scope">Test scope and safety instructions</summary>
+    <p data-i18n="scope1">No network scanning, account inspection, service-worker registration, permission prompts, credentials, or automatic result export. Never transfer work-environment results outside your organization without authorization.</p>
+    <p data-i18n="scope2">API presence is not functional verification. Public Chromium results do not qualify Menlo. All functional checks use same-origin fixtures and small in-memory operations; no third-party website requests.</p>
+    <p data-i18n="scope3">Temporary storage tests require separate consent. Cleanup is attempted, but abandoned storage can remain after a forced browser termination.</p>
   </details>
   <div class="controls">
-    <button id="inventory-btn" type="button">1. Inventory APIs (read-only)</button>
-    <button id="active-btn" type="button">2. Run synthetic functional checks</button>
-    <button id="clear-btn" type="button">Clear in-page results</button>
+    <button id="inventory-btn" type="button" data-i18n="inventory">1. Inventory APIs (read-only)</button>
+    <button id="active-btn" type="button" data-i18n="functional">2. Run synthetic functional checks</button>
+    <button id="clear-btn" type="button" data-i18n="clear">Clear in-page results</button>
   </div>
   <p id="feature-summary" role="status" aria-live="polite"></p>
-  <label for="feature-filter">Find a feature</label>
-  <input id="feature-filter" type="search" placeholder="Filter by feature, API or category" autocomplete="off">
+  <section id="readiness-section" aria-labelledby="readiness-heading">
+    <h2 id="readiness-heading" data-i18n="profileTitle">What could this runtime support?</h2>
+    <p data-i18n="profileHelp">Advisory only. API presence is not functional verification; these profiles never grant access or establish PWA/offline persistence, remote session viability, or Menlo compatibility.</p>
+    <button id="readiness-btn" type="button" data-i18n="profileButton">Assess 10 build profiles (in-page only)</button>
+    <p id="readiness-status" role="status" aria-live="polite"></p>
+    <ul id="readiness-list"></ul>
+  </section>
+  <label for="feature-filter" data-i18n="featureLabel">Find a feature</label>
+  <input id="feature-filter" type="search" placeholder="Filter by feature, API or category" autocomplete="off" data-i18n="featurePlaceholder">
   <details class="consent" id="storage-guide">
-    <summary>3. Temporary storage tests (opt-in)</summary>
-    <label><input id="storage-consent" type="checkbox"> I explicitly permit temporary synthetic storage writes and cleanup attempts on this origin.</label>
-    <div class="controls"><button id="storage-btn" type="button">Run temporary storage tests</button></div>
-    <small>Only isolated, randomly named keys/databases/cache entries. Deletion is requested immediately; a crash could leave remnants. No existing keys or cookies are read.</small>
+    <summary data-i18n="storageTitle">3. Temporary storage tests (opt-in)</summary>
+    <label><input id="storage-consent" type="checkbox"> <span data-i18n="storageConsent">I explicitly permit temporary synthetic storage writes and cleanup attempts on this origin.</span></label>
+    <div class="controls"><button id="storage-btn" type="button" data-i18n="storageButton">Run temporary storage tests</button></div>
+    <small data-i18n="storageDetails">Only isolated, randomly named keys/databases/cache entries. Deletion is requested immediately; a crash could leave remnants. No existing keys or cookies are read.</small>
   </details>
   <div id="capability-groups"></div>
   <details>
-    <summary>Local JSON result (never automatically transmitted)</summary>
+    <summary data-i18n="reportTitle">Local JSON result (never automatically transmitted)</summary>
     <pre id="capabilities-report" aria-live="polite"></pre>
   </details>
-  <p><small>Service-worker registration, installability, permissions, camera/microphone, clipboard, and other sensitive operations are inventory-only or policy-gated. Presence does not prove function, persistence or permission. No PWA installation is attempted.</small></p>
+  <p><small data-i18n="footer">Service-worker registration, installability, permissions, camera/microphone, clipboard, and other sensitive operations are inventory-only or policy-gated. Presence does not prove function, persistence or permission. No PWA installation is attempted.</small></p>
+  <p><small data-i18n="technical">Technical feature names and status codes remain in English.</small></p>
 </body>
 </html>
