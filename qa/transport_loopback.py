@@ -8,6 +8,7 @@ browser case runs only on a public hosted Windows GHA runner.
 import base64
 import hashlib
 import json
+import os
 import pathlib
 import socket
 import sys
@@ -160,10 +161,13 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def browser_case():
+    engine = os.environ.get('BP_TEST_ENGINE', 'chromium')
+    if engine not in ('chromium','firefox','webkit'):
+        raise ValueError('unsupported engine')
     from playwright.sync_api import sync_playwright
     receipt = {'schema': 'browserparity.transport-browser-lab/v1',
                'evidence': 'PUBLIC_GHA_REAL_BROWSER_SYNTHETIC', 'cases': [],
-               'unexpectedDestinations': 0, 'pageErrors': [], 'webTransport': 'NOT_RUN', 'unexpectedWebSockets':0}
+               'unexpectedDestinations': 0, 'pageErrors': [], 'webTransport': 'NOT_RUN', 'unexpectedWebSockets':0, 'engine':engine}
     server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
     server.daemon_threads = True
     host = expected_origin(server.server_address[1])
@@ -171,7 +175,7 @@ def browser_case():
     thread.start()
     try:
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(headless=True, chromium_sandbox=True)
+            browser = getattr(pw,engine).launch(headless=True, **({'chromium_sandbox':True} if engine=='chromium' else {}))
             try:
                 context = browser.new_context(accept_downloads=False, permissions=[], service_workers='block')
                 try:
