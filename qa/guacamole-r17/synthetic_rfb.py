@@ -66,12 +66,17 @@ class Handler(socketserver.BaseRequestHandler):
                     frames+=1
                     if frames==1 or frames%10==0:
                         trace('RFB_UPDATE_SENT',frames=frames,bytes=len(FRAME))
-                elif kind==4:exact(conn,7)
-                elif kind==5:exact(conn,5)
+                elif kind==4:
+                    exact(conn,7)
+                    trace('RFB_INPUT_RECEIVED',input_class='keyboard')
+                elif kind==5:
+                    exact(conn,5)
+                    trace('RFB_INPUT_RECEIVED',input_class='pointer')
                 elif kind==6:
                     pad=exact(conn,7); n=struct.unpack('!I',pad[-4:])[0]
                     if n>16384:return
                     exact(conn,n)
+                    trace('RFB_INPUT_RECEIVED',input_class='clipboard')
                 elif kind==150:exact(conn,9)
                 elif kind==248:
                     pad=exact(conn,8); n=pad[-1]

@@ -33,6 +33,8 @@ def summarize(folder):
             and exits.get(mode) == 0
             and evidence.get("rfb_update_delta", 0) >= 1
             and evidence.get("screenshot_bytes", 0) > 1024
+            and "read_only_input_delta" in evidence
+            and evidence["read_only_input_delta"] == 0
             and evidence.get("page_error_count") == 0
             and evidence.get("download_count") == 0
             and evidence.get("blocked_requests") == 0
@@ -67,6 +69,7 @@ def selftest():
         example = {
             "rfb_update_delta": 1, "screenshot_bytes": 4096,
             "page_error_count": 0, "download_count": 0,
+            "read_only_input_delta": 0,
             "blocked_requests": 0, "unexpected_ws": 0,
             "websocket_tunnel_observed": True,
             "http_tunnel_observed": True, "http_tunnel_backend_log": True,
@@ -84,6 +87,10 @@ def selftest():
         (path / "receipt-http-fallback.json").write_text(
             json.dumps({"mode": "http-fallback", "phase": "COMPLETE", "evidence": {**example, "http_tunnel_backend_log": False}}))
         assert not summarize(path)["accepted"], "unverified fallback must fail"
+        (path / "receipt-http-fallback.json").write_text(
+            json.dumps({"mode": "http-fallback", "phase": "COMPLETE",
+                        "evidence": {**example, "read_only_input_delta": 1}}))
+        assert not summarize(path)["accepted"], "forwarded user input must fail"
     print("GUAC_R19_RECEIPT_SELFTEST PASS", flush=True)
 
 def main():

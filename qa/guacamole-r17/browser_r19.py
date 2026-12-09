@@ -104,6 +104,14 @@ def visit(browser, mode, creds):
         assert canvas_count > 0
         screenshot = OUT / f"guacamole-{mode}.png"
         page.screenshot(path=str(screenshot), full_page=False)
+        # Actual read-only effect negative: no synthetic keyboard/pointer
+        # input should reach the RFB target, even when Chromium sends it.
+        # Log categories only, never key contents or clipboard data.
+        input_before = docker_output("logs", "r17-vnc").count("RFB_INPUT_RECEIVED")
+        page.mouse.click(220, 320)
+        page.keyboard.press("A")
+        page.wait_for_timeout(220)
+        input_after = docker_output("logs", "r17-vnc").count("RFB_INPUT_RECEIVED")
         after_updates = rfb_updates()
         ws_urls = [urlsplit(x) for x in events["websockets"]]
         ws_tunnels = [x for x in ws_urls if "websocket-tunnel" in x.path]
@@ -119,6 +127,7 @@ def visit(browser, mode, creds):
             "rfb_update_before": initial_updates,
             "rfb_update_after": after_updates,
             "rfb_update_delta": after_updates - initial_updates,
+            "read_only_input_delta": input_after - input_before,
             "websocket_tunnel_observed": bool(ws_tunnels),
             "http_tunnel_observed": bool(http_tunnels),
             "http_tunnel_backend_log": fallback_log,
@@ -130,6 +139,7 @@ def visit(browser, mode, creds):
         }
         stage(mode, "FRAME_EVIDENCE", evidence)
         assert evidence["rfb_update_delta"] >= 1, "No new RFB frame for this mode"
+        assert evidence["read_only_input_delta"] == 0, "Read-only Guacamole forwarded synthetic input"
         assert not bad_websockets and not events["blocked"], "Unadmitted browser destination"
         assert not events["errors"] and not events["downloads"], "Browser runtime error or download"
         if mode == "websocket":
