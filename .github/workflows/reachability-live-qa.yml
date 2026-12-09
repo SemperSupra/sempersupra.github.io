@@ -1,0 +1,46 @@
+name: Public Reachability SPA Live QA
+on:
+  # Source-only QA branch admissions; no untrusted pull_request execution.
+  push:
+    branches:
+      - rdte/reachability-live-pages-20261209
+    paths:
+      - '.github/workflows/reachability-live-qa.yml'
+      - 'qa/reachability-live.py'
+  # The Pages provider reports successful deployment status. Remains guarded below.
+  deployment_status:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: reachability-live-${{ github.event_name }}-${{ github.event.deployment.id || github.ref }}
+  cancel-in-progress: false
+jobs:
+  verify-live-public-spa:
+    if: >-
+      github.repository == 'SemperSupra/sempersupra.github.io' &&
+      (github.event_name != 'deployment_status' ||
+       (github.event.deployment_status.state == 'success' &&
+        github.event.deployment.environment == 'github-pages'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install pinned public-only Chromium test dependency
+        run: |
+          python3 -m venv .venv
+          .venv/bin/python -m pip install --disable-pip-version-check 'playwright==1.62.0'
+          .venv/bin/python -m playwright install --with-deps chromium
+      - name: Exercise deployed public SPA in actual Chromium
+        run: |
+          .venv/bin/python qa/reachability-live.py
+      - name: Upload public-safe checks and screenshots
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: reachability-live-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/reachability-live/
+          if-no-files-found: warn
+          retention-days: 7
