@@ -40,7 +40,31 @@ def trial(browser,name,url,expected):
       timeout=8000)
   except Exception:
    actual=page.locator("#status").inner_text().strip()
-   if actual=="RUNNING":raise RuntimeError("H3_SESSION_OR_STREAM_PENDING_AT_BOUNDED_DEADLINE")
+   if actual=="RUNNING":
+    # Independent second connection probes only the WebTransport session-ready
+    # promise. This separates initial handshake state from the app's stream
+    # without reading any browser profile, user agent or protected metadata.
+    probe=page.evaluate("""async () => {
+     const raw=atob(document.querySelector('#cert-hash').value);
+     const bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));
+     let transport=null, timer;
+     try {
+      transport=new WebTransport('https://127.0.0.1:6121/webtransport',{
+       serverCertificateHashes:[{algorithm:'sha-256',value:bytes}]
+      });
+      transport.closed.catch(()=>{});
+      return await Promise.race([
+       transport.ready.then(()=>({phase:'READY'}),e=>({phase:'REJECTED',reason:e?.name||'UNKNOWN'})),
+       new Promise(resolve=>{timer=setTimeout(()=>resolve({phase:'PENDING'}),3000);})
+      ]);
+     }catch(e){return {phase:'CONSTRUCTOR_FAILED',reason:e?.name||'UNKNOWN'};}
+     finally{clearTimeout(timer);try{transport?.close({closeCode:0,reason:'synthetic-diagnostic'});}catch(_){}}
+    }""")
+    if type(probe) is not dict or probe.get("phase") not in ("READY","REJECTED","PENDING","CONSTRUCTOR_FAILED"):
+     raise AssertionError("MALFORMED_HANDSHAKE_DIAGNOSTIC")
+    phase=probe["phase"]
+    receipt.setdefault("readinessDiagnostics",[]).append({"name":name,"phase":phase})
+    raise RuntimeError("H3_APP_PENDING_HANDSHAKE_"+phase)
    raise AssertionError("UNEXPECTED_TERMINAL_STATUS:"+actual[:80])
   actual=page.locator("#status").inner_text().strip()
   if actual!=expected:raise AssertionError("H3_STATUS_MISMATCH:"+actual)
