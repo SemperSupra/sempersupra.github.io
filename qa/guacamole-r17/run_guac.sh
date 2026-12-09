@@ -61,11 +61,17 @@ docker run -d --name r17-guacamole --network r17-internal \
   guacamole/guacamole:1.6.0 >/dev/null
 # A restricted reverse proxy intentionally refuses the WS endpoint while
 # forwarding only the fixed Guacamole HTTP origin without response buffering.
+# Run configuration syntax and upstream name-resolution checks in a
+# one-shot container before launching the long-lived proxy. Docker exec on
+# an exited container otherwise reports a misleading OCI namespace error.
+docker run --rm --network r17-internal \
+  --cap-drop ALL --security-opt no-new-privileges \
+  -v "$PWD/qa/guacamole-r17/http_only_nginx.conf:/etc/nginx/nginx.conf:ro" \
+  nginx:1.27-alpine nginx -t
 docker run -d --name r17-http-only-proxy --network r17-internal \
   --cap-drop ALL --security-opt no-new-privileges \
   -v "$PWD/qa/guacamole-r17/http_only_nginx.conf:/etc/nginx/nginx.conf:ro" \
   nginx:1.27-alpine >/dev/null
-docker exec r17-http-only-proxy nginx -t
 # Docker's --internal bridge did not deliver the localhost-published port in
 # the first real GHA run. Host -> exact container bridge IP was HTTP 200.
 # No host-port publishing; fail closed if Docker cannot prove the identity.
@@ -111,7 +117,12 @@ fi
 proxy_ip=$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' r17-http-only-proxy)
 test -n "$proxy_ip"
 proxy_url="http://$proxy_ip:8080/guacamole/"
-curl --noproxy '*' -fsS --max-time 6 "$proxy_url" >/dev/null
+if ! curl --noproxy '*' -fsS --max-time 6 "$proxy_url" >/dev/null; then
+  echo 'R20_HTTP_ONLY_PROXY_NOT_READY' >&2
+  docker inspect --format '{{.State.Status}} {{.State.ExitCode}}' r17-http-only-proxy || true
+  docker logs --tail 70 r17-http-only-proxy || true
+  exit 1
+fi
 blocked=$(curl --noproxy '*' -sS -o /dev/null -w '%{http_code}' --max-time 6 "http://$proxy_ip:8080/guacamole/websocket-tunnel")
 if [ "$blocked" != "403" ]; then echo "HTTP_ONLY_PROXY_WS_DENIAL_FAILED $blocked" >&2; exit 1; fi
 echo 'GUAC_R20_HTTP_PROXY_PRECHECK PASS'
