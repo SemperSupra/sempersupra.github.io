@@ -1,0 +1,9 @@
+{
+  "name": "BrowserParity Runtime Census",
+  "short_name": "Runtime Census",
+  "start_url": "./capabilities.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff"
+}
