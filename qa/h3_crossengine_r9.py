@@ -21,12 +21,33 @@ def api_presence(browser):
   return page.evaluate("typeof WebTransport === 'function'")
  finally:ctx.close()
 def trial(browser,name,url,expected):
- fixture.RECEIPT["unexpectedHttpRequests"]=[]
- fixture.RECEIPT["pageErrors"]=[]
- result=fixture.browser_case(browser,name,url,expected)
- if fixture.RECEIPT["unexpectedHttpRequests"] or fixture.RECEIPT["pageErrors"]:
-  raise AssertionError("unexpected HTTP or page exception")
- return result
+ # A bounded, synthetic local H3 diagnostic. Timeout is neither a success nor
+ # proof that the API is absent.
+ ctx=browser.new_context(accept_downloads=False,permissions=[],service_workers="block")
+ try:
+  page=ctx.new_page()
+  page.route("**/*",fixture.guard)
+  page.on("pageerror",lambda e:fixture.RECEIPT["pageErrors"].append(type(e).__name__))
+  r=page.goto(url,wait_until="domcontentloaded",timeout=12000)
+  if not r or r.status!=200:raise AssertionError("local fixture unavailable")
+  if page.evaluate("typeof WebTransport")!="function":raise AssertionError("API disappeared after presence test")
+  if page.locator("#status").inner_text()!="NOT_RUN":raise AssertionError("unsolicited transport effect")
+  page.locator("#connect").click()
+  page.wait_for_function("() => document.querySelector('#status')?.textContent?.trim() !== 'NOT_RUN'",timeout=2000)
+  try:
+   page.wait_for_function(
+      "() => ['VERIFIED_STREAM','REJECTED','WRONG_PAYLOAD'].includes(document.querySelector('#status')?.textContent?.trim())",
+      timeout=8000)
+  except Exception:
+   actual=page.locator("#status").inner_text().strip()
+   if actual=="RUNNING":raise RuntimeError("H3_SESSION_OR_STREAM_PENDING_AT_BOUNDED_DEADLINE")
+   raise AssertionError("UNEXPECTED_TERMINAL_STATUS:"+actual[:80])
+  actual=page.locator("#status").inner_text().strip()
+  if actual!=expected:raise AssertionError("H3_STATUS_MISMATCH:"+actual)
+  if fixture.RECEIPT["unexpectedHttpRequests"] or fixture.RECEIPT["pageErrors"]:
+   raise AssertionError("unexpected HTTP or page exception")
+  return {"result":actual}
+ finally:ctx.close()
 def main():
  if not fixture.ROOT.is_file():raise AssertionError("Go owned fixture missing")
  proc,_=fixture.launch()
@@ -55,6 +76,12 @@ def main():
       receipt["tests"].append({"name":name,"status":"FAILED",
        "reason":type(e).__name__+": "+str(e)[:250]})
       print("FAIL",ENGINE,name,type(e).__name__,str(e)[:150],flush=True)
+      # Further negatives require an established positive transport in this
+      # browser. Preserve them as dependent rather than burning CI minutes.
+      if name=="fresh_cert_bidi_stream":
+       for skipped in ("wrong_cert_hash","cross_origin_denial"):
+        receipt["tests"].append({"name":skipped,"status":"NOT_RUN_DEPENDENT"})
+       break
     if all(t["status"]=="VERIFIED" for t in receipt["tests"]):
      receipt["operationalWebTransport"]="VERIFIED"
    finally:browser.close()
