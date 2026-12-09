@@ -52,6 +52,16 @@ with sync_playwright() as pw:
                 page.locator('#capability-language').select_option(language)
                 before=y_of(page)
                 page.screenshot(path=str(OUT/(name+'-fresh.png')),full_page=False)
+                # Reproduce the full deployed QA state; not merely the unrun advisory.
+                page.locator('#inventory-btn').click()
+                page.wait_for_function("JSON.parse(document.querySelector('#capabilities-report').textContent).runs.inventory === 1",timeout=10000)
+                page.locator('#active-btn').click()
+                page.wait_for_function("JSON.parse(document.querySelector('#capabilities-report').textContent).runs.active === 1",timeout=45000)
+                page.locator('#storage-guide > summary').click()
+                page.locator('#storage-consent').check()
+                page.locator('#storage-btn').click()
+                page.wait_for_function("JSON.parse(document.querySelector('#capabilities-report').textContent).runs.storage === 1",timeout=30000)
+                page.locator('#storage-guide > summary').click()
                 page.locator('#readiness-btn').click()
                 assert page.locator('#readiness-list li').count()==10
                 expanded=y_of(page)
@@ -66,8 +76,9 @@ with sync_playwright() as pw:
                 status='PASS' if before<height and abs(before-after)<=2 else 'FAIL'
                 receipt['cases'].append({'name':name,'language':language,'viewport':f'{width}x{height}',
                    'fresh_group_y':before,'assessed_group_y':expanded,'reloaded_group_y':after,
-                   'delta_after_assessment':round(expanded-before,2),'status':status})
-                print('OBSERVED',name,'fresh',before,'after_advisory',expanded,'after_reload',after,'status',status,flush=True)
+                   'delta_after_assessment':round(expanded-before,2),'assessed_above_fold':expanded<height,
+                   'status':status})
+                print('OBSERVED',name,'fresh',before,'post_full_assessment',expanded,'after_reload',after,'above_fold_after',expanded<height,'status',status,flush=True)
             except Exception as exc:
                 receipt['cases'].append({'name':name,'status':'FAIL','reason':type(exc).__name__+': '+str(exc)[:240]})
                 print('FAILED',name,type(exc).__name__,str(exc)[:200],flush=True)
