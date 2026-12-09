@@ -8,17 +8,23 @@ out='artifacts/guac-r17'
 secret='.r17-guac-secret'
 mkdir -p "$out" "$secret"
 trap 'docker rm -f r17-http-only-proxy r17-guacamole r17-guacd r17-vnc >/dev/null 2>&1 || true; docker network rm r17-internal >/dev/null 2>&1 || true; rm -rf .r17-guac-secret' EXIT
-# Public upstream images only. Version tags are NOT immutable identity;
-# record actual RepoDigests for later independent acceptance/pinning.
-for img in 'guacamole/guacd:1.6.0' 'guacamole/guacamole:1.6.0' 'python:3.13-alpine' 'nginx:1.27-alpine'; do
+# Repo digests independently recovered from successful R20 artifact
+# sha256:c660dd999d684e68662c320dcf95ed3b08fa1c58d0092c881751958b0d181f08.
+# Content pins are NOT signatures, license reviews or production admission.
+export GUACD_IMG='guacamole/guacd@sha256:8974eaa9ba32f713daf311e7cc8cd7e4cdfba1edea39eed75524e78ef4b08f4f'
+export GUAC_WEB_IMG='guacamole/guacamole@sha256:f344085e618bb05e22b964b0208dbd06d3468275bac70206f93805245e067b40'
+export PYTHON_IMG='python@sha256:758d04216452bb905dc25d2c34792b88c111eb4306b754a4cabb655293fca8a5'
+export NGINX_IMG='nginx@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10'
+for img in "$GUACD_IMG" "$GUAC_WEB_IMG" "$PYTHON_IMG" "$NGINX_IMG"; do
   docker pull --quiet "$img" >/dev/null
 done
 python3 - <<'PY'
-import json,subprocess,pathlib
-refs=['guacamole/guacd:1.6.0','guacamole/guacamole:1.6.0','python:3.13-alpine','nginx:1.27-alpine']
+import json,subprocess,pathlib,os
+refs=[os.environ[name] for name in ('GUACD_IMG','GUAC_WEB_IMG','PYTHON_IMG','NGINX_IMG')]
 rows=[]
 for img in refs:
     info=json.loads(subprocess.check_output(['docker','image','inspect',img],text=True))[0]
+    assert img in info.get('RepoDigests',[]),f'Immutable digest identity differs from requested source: {img.split("@")[0]}'
     rows.append({'image':img,'id':info['Id'],'repo_digests':info.get('RepoDigests',[])})
 pathlib.Path('artifacts/guac-r17/images.json').write_text(json.dumps(rows,indent=2)+'\n')
 PY
@@ -52,13 +58,13 @@ docker network create --driver bridge --internal r17-internal >/dev/null
 docker run -d --name r17-vnc --network r17-internal \
   --cap-drop ALL --security-opt no-new-privileges --read-only \
   -v "$PWD/qa/guacamole-r17/synthetic_rfb.py:/app/server.py:ro" \
-  python:3.13-alpine python /app/server.py --port 5900 >/dev/null
+  "$PYTHON_IMG" python /app/server.py --port 5900 >/dev/null
 docker run -d --name r17-guacd --network r17-internal \
-  --cap-drop ALL --security-opt no-new-privileges guacamole/guacd:1.6.0 >/dev/null
+  --cap-drop ALL --security-opt no-new-privileges "$GUACD_IMG" >/dev/null
 docker run -d --name r17-guacamole --network r17-internal \
   -e GUACD_HOSTNAME=r17-guacd -e GUACAMOLE_HOME=/etc/guacamole \
   -v "$PWD/$secret:/etc/guacamole:ro" \
-  guacamole/guacamole:1.6.0 >/dev/null
+  "$GUAC_WEB_IMG" >/dev/null
 # A restricted reverse proxy intentionally refuses the WS endpoint while
 # forwarding only the fixed Guacamole HTTP origin without response buffering.
 # Run configuration syntax and upstream name-resolution checks in a
@@ -72,13 +78,13 @@ docker run --rm --network r17-internal \
   --security-opt no-new-privileges --read-only \
   --tmpfs /tmp:rw,noexec,nosuid,size=32m \
   -v "$PWD/qa/guacamole-r17/http_only_nginx.conf:/etc/nginx/nginx.conf:ro" \
-  nginx:1.27-alpine -t
+  "$NGINX_IMG" -t
 docker run -d --name r17-http-only-proxy --network r17-internal \
   --user 101:101 --entrypoint nginx --cap-drop ALL \
   --security-opt no-new-privileges --read-only \
   --tmpfs /tmp:rw,noexec,nosuid,size=32m \
   -v "$PWD/qa/guacamole-r17/http_only_nginx.conf:/etc/nginx/nginx.conf:ro" \
-  nginx:1.27-alpine -g "daemon off;" >/dev/null
+  "$NGINX_IMG" -g "daemon off;" >/dev/null
 # Docker's --internal bridge did not deliver the localhost-published port in
 # the first real GHA run. Host -> exact container bridge IP was HTTP 200.
 # No host-port publishing; fail closed if Docker cannot prove the identity.
@@ -118,7 +124,7 @@ try:
 except Exception as e:print('HOST_BRIDGE_IP_DIAG',type(e).__name__)
 PYDIAG
  # Test reachability within the isolated Docker bridge, without exposing ports.
- docker run --rm --network r17-internal python:3.13-alpine python -c "import urllib.request; print('PEER_INTERNAL_HTTP',urllib.request.urlopen('http://r17-guacamole:8080/guacamole/',timeout=4).status)" || true
+ docker run --rm --network r17-internal "$PYTHON_IMG" python -c "import urllib.request; print('PEER_INTERNAL_HTTP',urllib.request.urlopen('http://r17-guacamole:8080/guacamole/',timeout=4).status)" || true
  exit 1
 fi
 proxy_ip=$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' r17-http-only-proxy)
