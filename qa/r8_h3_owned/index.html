@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BrowserParity synthetic HTTP3 stream</title>
+<h1>BrowserParity loopback WebTransport R8</h1>
+<input id="cert-hash" type="hidden" value="%%CERT_HASH%%">
+<button id="connect" type="button">Run single synthetic stream</button>
+<p id="status" role="status">NOT_RUN</p>
+<script>
+'use strict';
+const status=document.querySelector('#status');
+const certHash=document.querySelector('#cert-hash').value;
+const scenario=new URLSearchParams(location.search).get('scenario')||'valid';
+function base64ToBytes(text){const raw=atob(text);return Uint8Array.from(raw,c=>c.charCodeAt(0));}
+document.querySelector('#connect').addEventListener('click',async()=>{
+ status.textContent='RUNNING';
+ const rawHash=scenario==='wronghash'?new Uint8Array(32):base64ToBytes(certHash);
+ let transport;
+ try{
+  transport=new WebTransport('https://127.0.0.1:6121/webtransport',
+   {serverCertificateHashes:[{algorithm:'sha-256',value:rawHash}]});
+  await transport.ready;
+  const stream=await transport.createBidirectionalStream();
+  const writer=stream.writable.getWriter();
+  await writer.write(new TextEncoder().encode('ping:lab-001'));
+  await writer.close();
+  const reader=stream.readable.getReader();
+  const chunks=[];
+  let total=0;
+  while(true){
+   const {value,done}=await reader.read();
+   if(done)break;
+   total+=value.byteLength;
+   if(total>64)throw Error('oversize fixture response');
+   chunks.push(...value);
+  }
+  const answer=new TextDecoder().decode(new Uint8Array(chunks));
+  status.textContent=answer==='pong:lab-001'?'VERIFIED_STREAM':'WRONG_PAYLOAD';
+ }catch(_){
+  status.textContent='REJECTED';
+ }finally{
+  try{transport?.close({closeCode:0,reason:'synthetic-finished'});}catch(_){}
+ }
+});
+</script></html>
