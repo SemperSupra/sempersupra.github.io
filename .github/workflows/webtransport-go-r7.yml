@@ -1,0 +1,50 @@
+name: BrowserParity R7 Public WebTransport HTTP3 Pinned Go Donor
+on:
+  push:
+    branches:
+      - rdte/208-webtransport-go-r7-20261209
+    paths:
+      - 'qa/webtransport_go_r7.py'
+      - '.github/workflows/webtransport-go-r7.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-chromium-h3:
+    if: github.repository == 'SemperSupra/sempersupra.github.io'
+    runs-on: windows-2025
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Pin immutable public MIT donor
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: quic-go/webtransport-go
+          ref: 58c37d9b959d910e27145dd39f11df7382f9def4
+          path: donor
+          persist-credentials: false
+      - name: Set up Go 1.26
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.26.0'
+          cache: false
+      - name: Install pinned Chromium for isolated test
+        shell: pwsh
+        run: |
+          python -m venv .venv
+          & ".\.venv\Scripts\python.exe" -m pip install --disable-pip-version-check "playwright==1.62.0"
+          & ".\.venv\Scripts\python.exe" -m playwright install chromium
+      - name: Exercise local HTTP3 cert hash positive and negative
+        shell: pwsh
+        run: |
+          & ".\.venv\Scripts\python.exe" qa/webtransport_go_r7.py
+      - name: Preserve synthetic browser evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: r7-webtransport-go
+          path: artifacts/r7-webtransport-go/
+          if-no-files-found: warn
+          retention-days: 7
