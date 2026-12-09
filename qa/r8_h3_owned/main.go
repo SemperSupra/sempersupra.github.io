@@ -37,6 +37,7 @@ const (
  maxMessageBytes = 64
  expectedDatagram = "datagram:lab-001"
  responseDatagram = "datagram-ack:lab-001"
+ droppedDatagram = "drop:lab-001"
 )
 
 func originAllowed(r *http.Request) bool {
@@ -107,6 +108,12 @@ func handleSession(sess *webtransport.Session){
  // unreliable QUIC datagram channel. No retries or reliability promise.
  datagram,err:=sess.ReceiveDatagram(ctx)
  if err!=nil{return}
+ if string(datagram)==droppedDatagram {
+  // Deterministic application omission, NOT proof of packet loss on a network.
+  // Keep the session open long enough for the browser to observe a bounded wait.
+  select {case <-ctx.Done():case <-time.After(2*time.Second):}
+  return
+ }
  if !validDatagram(datagram){return}
  if err=sess.SendDatagram([]byte(responseDatagram));err!=nil{return}
  // Let the datagram be transmitted before the session retires.
