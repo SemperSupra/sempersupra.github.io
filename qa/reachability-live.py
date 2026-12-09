@@ -3,6 +3,7 @@
 No work-domain navigation, authentication, user data or automated site probing.
 """
 import json
+import os
 import pathlib
 import sys
 from urllib.parse import urlsplit
@@ -12,6 +13,8 @@ URL = "https://sempersupra.github.io/experiments/runtime-census/reachability.htm
 OUT = pathlib.Path("artifacts/reachability-live")
 OUT.mkdir(parents=True, exist_ok=True)
 receipt = {"classification": "PUBLIC_ANONYMOUS_BROWSER", "url": URL,
+           "source_sha": os.environ.get("GITHUB_SHA","UNKNOWN"),
+           "run_id": os.environ.get("GITHUB_RUN_ID","UNKNOWN"),
            "checks": [], "requests": [], "page_errors": [], "blocked_requests": []}
 
 def check(name, run):
@@ -38,8 +41,12 @@ with sync_playwright() as pw:
     page.on("request", lambda r: receipt["requests"].append(
         {"method": r.method, "url": r.url[:180]}))
     def route_guard(route):
-        host = urlsplit(route.request.url).hostname
-        if host != "sempersupra.github.io":
+        u = urlsplit(route.request.url)
+        allowed = (u.scheme == "https" and u.hostname == "sempersupra.github.io"
+                   and u.port in (None, 443)
+                   and u.path.startswith("/experiments/runtime-census/")
+                   and route.request.method == "GET")
+        if not allowed:
             receipt["blocked_requests"].append(route.request.url[:180])
             route.abort()
         else:
@@ -116,16 +123,27 @@ with sync_playwright() as pw:
 
         def mobile():
             page.set_viewport_size({"width": 390, "height": 844})
-            page.screenshot(path=str(OUT / "mobile.png"))
+            context_selector = page.locator("#access-context")
+            box = context_selector.bounding_box()
+            assert box is not None, "context selector missing"
+            assert 0 <= box["y"] and box["y"] + box["height"] <= 844, (
+                "context selector not in first mobile viewport", box)
+            assert page.locator(".caution-brief").is_visible(), "visible safety caution missing"
+            assert page.locator('.quick-jumps a[href="#work-sites-heading"]').is_visible()
+            assert page.locator("details.guidance").first.evaluate("(e) => e.open") is False
             assert page.locator("#work-sites article.site").count() == 25
-            return {"viewport": "390x844"}
-        check("Mobile viewport renders", mobile)
+            page.screenshot(path=str(OUT / "mobile.png"))
+            return {"viewport": "390x844", "selector_bottom": round(box["y"]+box["height"],1)}
+        check("Mobile first-fold context selector and safety layout", mobile)
 
         def no_work_requests():
-            external = [x for x in receipt["requests"]
-                        if urlsplit(x["url"]).hostname != "sempersupra.github.io"]
+            unexpected = [x for x in receipt["requests"]
+                          if x["method"] != "GET" or
+                          urlsplit(x["url"]).scheme != "https" or
+                          urlsplit(x["url"]).hostname != "sempersupra.github.io" or
+                          not urlsplit(x["url"]).path.startswith("/experiments/runtime-census/")]
             assert not receipt["blocked_requests"], receipt["blocked_requests"]
-            assert not external, external
+            assert not unexpected, unexpected
             return {"total_requests": len(receipt["requests"]), "work_site_requests": 0}
         check("No outgoing requests to work/third-party sites", no_work_requests)
         check("No uncaught JavaScript exceptions",
