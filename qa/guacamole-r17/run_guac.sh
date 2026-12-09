@@ -7,15 +7,15 @@ export DOCKER_CLI_HINTS=false
 out='artifacts/guac-r17'
 secret='.r17-guac-secret'
 mkdir -p "$out" "$secret"
-trap 'docker rm -f r17-guacamole r17-guacd r17-vnc >/dev/null 2>&1 || true; docker network rm r17-internal >/dev/null 2>&1 || true; rm -rf .r17-guac-secret' EXIT
+trap 'docker rm -f r17-http-only-proxy r17-guacamole r17-guacd r17-vnc >/dev/null 2>&1 || true; docker network rm r17-internal >/dev/null 2>&1 || true; rm -rf .r17-guac-secret' EXIT
 # Public upstream images only. Version tags are NOT immutable identity;
 # record actual RepoDigests for later independent acceptance/pinning.
-for img in 'guacamole/guacd:1.6.0' 'guacamole/guacamole:1.6.0' 'python:3.13-alpine'; do
+for img in 'guacamole/guacd:1.6.0' 'guacamole/guacamole:1.6.0' 'python:3.13-alpine' 'nginx:1.27-alpine'; do
   docker pull --quiet "$img" >/dev/null
 done
 python3 - <<'PY'
 import json,subprocess,pathlib
-refs=['guacamole/guacd:1.6.0','guacamole/guacamole:1.6.0','python:3.13-alpine']
+refs=['guacamole/guacd:1.6.0','guacamole/guacamole:1.6.0','python:3.13-alpine','nginx:1.27-alpine']
 rows=[]
 for img in refs:
     info=json.loads(subprocess.check_output(['docker','image','inspect',img],text=True))[0]
@@ -59,6 +59,13 @@ docker run -d --name r17-guacamole --network r17-internal \
   -e GUACD_HOSTNAME=r17-guacd -e GUACAMOLE_HOME=/etc/guacamole \
   -v "$PWD/$secret:/etc/guacamole:ro" \
   guacamole/guacamole:1.6.0 >/dev/null
+# A restricted reverse proxy intentionally refuses the WS endpoint while
+# forwarding only the fixed Guacamole HTTP origin without response buffering.
+docker run -d --name r17-http-only-proxy --network r17-internal \
+  --cap-drop ALL --security-opt no-new-privileges \
+  -v "$PWD/qa/guacamole-r17/http_only_nginx.conf:/etc/nginx/nginx.conf:ro" \
+  nginx:1.27-alpine >/dev/null
+docker exec r17-http-only-proxy nginx -t
 # Docker's --internal bridge did not deliver the localhost-published port in
 # the first real GHA run. Host -> exact container bridge IP was HTTP 200.
 # No host-port publishing; fail closed if Docker cannot prove the identity.
@@ -101,6 +108,13 @@ PYDIAG
  docker run --rm --network r17-internal python:3.13-alpine python -c "import urllib.request; print('PEER_INTERNAL_HTTP',urllib.request.urlopen('http://r17-guacamole:8080/guacamole/',timeout=4).status)" || true
  exit 1
 fi
+proxy_ip=$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' r17-http-only-proxy)
+test -n "$proxy_ip"
+proxy_url="http://$proxy_ip:8080/guacamole/"
+curl --noproxy '*' -fsS --max-time 6 "$proxy_url" >/dev/null
+blocked=$(curl --noproxy '*' -sS -o /dev/null -w '%{http_code}' --max-time 6 "http://$proxy_ip:8080/guacamole/websocket-tunnel")
+if [ "$blocked" != "403" ]; then echo "HTTP_ONLY_PROXY_WS_DENIAL_FAILED $blocked" >&2; exit 1; fi
+echo 'GUAC_R20_HTTP_PROXY_PRECHECK PASS'
 python3 -m pip install --disable-pip-version-check 'playwright==1.62.0' >/dev/null
 python3 -m playwright install --with-deps chromium >/dev/null
 # Child processes isolate transport modes and bound otherwise hanging
@@ -108,6 +122,13 @@ python3 -m playwright install --with-deps chromium >/dev/null
 python3 qa/guacamole-r17/merge_r19.py --selftest
 for mode in websocket http-fallback; do
   echo "GUAC_R19_MODE_BEGIN $mode"
+  if [ "$mode" = "http-fallback" ]; then
+    export GUAC_BROWSER_TARGET=r17-http-only-proxy
+    export GUAC_BROWSER_BASE="$proxy_url"
+  else
+    export GUAC_BROWSER_TARGET=r17-guacamole
+    export GUAC_BROWSER_BASE="http://$guac_ip:8080/guacamole/"
+  fi
   set +e
   timeout --signal=TERM --kill-after=5s 110s python3 -u qa/guacamole-r17/browser_r19.py --mode "$mode"
   rc=$?

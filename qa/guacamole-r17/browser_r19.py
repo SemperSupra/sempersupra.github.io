@@ -21,8 +21,10 @@ parsed = urlsplit(BASE)
 assert parsed.scheme == "http" and parsed.path == "/guacamole/" and parsed.port == 8080
 def docker_output(*args):
     return subprocess.check_output(["docker", *args], text=True, stderr=subprocess.STDOUT, timeout=12)
+TARGET = os.environ.get("GUAC_BROWSER_TARGET", "")
+assert TARGET in ("r17-guacamole", "r17-http-only-proxy"), "Unexpected synthetic container target"
 container_ip = docker_output("inspect", "--format", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}",
-                             "r17-guacamole").strip()
+                             TARGET).strip()
 assert container_ip and parsed.hostname == container_ip, "Guacamole origin must match exact Docker container"
 ALLOWED_NETLOC = parsed.netloc
 CREDS = pathlib.Path(".r17-guac-secret/auth.json")
@@ -65,9 +67,8 @@ def visit(browser, mode, creds):
             events["blocked"] += 1
             route.abort()
     context.route("**/*", only_allowed)
-    if mode == "http-fallback":
-        # Attempt to force Guacamole's built-in fallback, not an SSE emulation.
-        context.route_web_socket("**/websocket-tunnel*", lambda ws: ws.close())
+    # HTTP fallback is forced by a *real* HTTP-only server boundary in the
+    # isolated Docker bridge, not by synthetic Playwright WebSocket mocking.
     page = context.new_page()
     page.on("websocket", lambda ws: events["websockets"].append(ws.url))
     page.on("request", lambda r: events["requests"].append(r.url)
