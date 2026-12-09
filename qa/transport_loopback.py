@@ -36,7 +36,7 @@ def valid_ws_request(obj):
 
 def parse_client_frame(stream):
     first = stream.read(2)
-    if len(first) != 2 or not (first[0] & 0x80) or (first[0] & 15) != 1:
+    if len(first) != 2 or first[0] != 0x81:
         raise ValueError('not a complete text frame')
     if not first[1] & 0x80:
         raise ValueError('client must mask')
@@ -66,6 +66,20 @@ def ws_text_frame(obj):
     return header + payload
 
 
+def strict_ws_json(text):
+    def no_duplicates(pairs):
+        out = {}
+        for key, value in pairs:
+            if key in out:
+                raise ValueError('duplicate JSON key')
+            out[key] = value
+        return out
+    obj = json.loads(text, object_pairs_hook=no_duplicates)
+    if type(obj) is not dict:
+        raise ValueError('expected object')
+    return obj
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'
 
@@ -82,6 +96,9 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(payload)
 
     def do_GET(self):
+        if self.headers.get('Host') != f'127.0.0.1:{self.server.server_address[1]}':
+            self.reply(403, 'text/plain', b'host-rejected')
+            return
         # Request paths are known synthetic fixtures, never used as proxy targets.
         if self.path == '/fixture':
             body = b'<!doctype html><meta charset="utf-8"><title>Transport lab</title><h1>BrowserParity synthetic transport lab</h1><p role="status">Fixture ready</p>'
@@ -129,7 +146,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.connection.settimeout(4)
         try:
-            request = json.loads(parse_client_frame(self.rfile))
+            request = strict_ws_json(parse_client_frame(self.rfile))
             if not valid_ws_request(request):
                 self.connection.sendall(ws_text_frame({'type': 'ERROR', 'code': 'INVALID_SYNTHETIC_REQUEST'}))
                 return
@@ -167,7 +184,7 @@ def browser_case():
                     page.on('websocket',lambda ws: receipt.__setitem__('unexpectedWebSockets',receipt['unexpectedWebSockets']+(0 if ws.url == f'ws://127.0.0.1:{server.server_address[1]}/ws' else 1)))
                     page.on('pageerror', lambda e: receipt['pageErrors'].append(type(e).__name__))
                     # Enforce origin isolation at browser route boundary too.
-                    page.route('**/*', lambda route: route.continue_() if urlsplit(route.request.url).netloc == f'127.0.0.1:{server.server_address[1]}' and route.request.method == 'GET' else route.abort())
+                    page.route('**/*', lambda route: route.continue_() if urlsplit(route.request.url).scheme == 'http' and urlsplit(route.request.url).netloc == f'127.0.0.1:{server.server_address[1]}' and route.request.method == 'GET' else route.abort())
                     response = page.goto(host + '/fixture', wait_until='domcontentloaded', timeout=15000)
                     assert response and response.status == 200
                     assert page.get_by_role('heading', name='BrowserParity synthetic transport lab').is_visible()
