@@ -1,18 +1,24 @@
 """Disposable localhost-only Guacamole browser QA, synthetic credentials only.
 This tests neither Menlo nor production authentication and contacts no real host.
 """
-import json, pathlib, hashlib, subprocess
+import json, pathlib, hashlib, subprocess, os
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
 
-BASE='http://127.0.0.1:8080/guacamole/'
+# Verify the exact backing IP against Docker, not a caller-provided private host.
+BASE=os.environ.get('GUAC_BROWSER_BASE','')
+parsed=urlsplit(BASE)
+assert parsed.scheme=='http' and parsed.path=='/guacamole/' and parsed.port==8080
+container_ip=subprocess.check_output(['docker','inspect','--format','{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}','r17-guacamole'],text=True).strip()
+assert container_ip and parsed.hostname==container_ip,'Guacamole origin differs from the disposable Docker container'
+ALLOWED_NETLOC=parsed.netloc
 OUT=pathlib.Path('artifacts/guac-r17')
 OUT.mkdir(parents=True,exist_ok=True)
 AUTH=pathlib.Path('.r17-guac-secret/auth.json')
 
 def only_fixture(route):
     parts=urlsplit(route.request.url)
-    if (parts.scheme in ('http','https') and parts.netloc=='127.0.0.1:8080') or parts.scheme in ('data','blob'):
+    if (parts.scheme=='http' and parts.netloc==ALLOWED_NETLOC) or parts.scheme in ('data','blob'):
         route.continue_()
     else:route.abort()
 
