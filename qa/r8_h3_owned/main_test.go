@@ -38,6 +38,10 @@ func TestBoundedDatagramAllowlist(t *testing.T){
  }
  if validDatagram(make([]byte,4097)){t.Fatal("oversized datagram admitted")}
 }
+func TestIntentionalDatagramOmissionDistinctFromValidAck(t *testing.T){
+ if droppedDatagram==expectedDatagram || droppedDatagram==responseDatagram { t.Fatal("omission sentinel aliases a valid datagram") }
+ if validDatagram([]byte(droppedDatagram)){ t.Fatal("omission sentinel accepted as positive ACK payload") }
+}
 func TestFreshCertificateEachCall(t *testing.T){
  a,hashA,err:=freshCertificate();if err!=nil{t.Fatal(err)}
  b,hashB,err:=freshCertificate();if err!=nil{t.Fatal(err)}

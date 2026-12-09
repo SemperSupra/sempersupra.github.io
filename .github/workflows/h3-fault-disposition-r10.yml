@@ -1,0 +1,63 @@
+name: BrowserParity R10 H3 Datagram Omission Fault
+on:
+  push:
+    branches:
+      - rdte/208-r10-h3-fault-disposition-20261209
+    paths:
+      - 'qa/r8_h3_owned/**'
+      - 'qa/h3_fault_disposition_r10.py'
+      - '.github/workflows/h3-fault-disposition-r10.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-owned-h3-fault:
+    if: github.repository == 'SemperSupra/sempersupra.github.io'
+    runs-on: windows-2025
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Pin immutable public MIT-licensed quic-go donor
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: quic-go/webtransport-go
+          ref: 58c37d9b959d910e27145dd39f11df7382f9def4
+          path: donor
+          persist-credentials: false
+      - name: Pinned Go toolchain
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.26.0'
+          cache: false
+      - name: Compile strict Origin owned H3 fixture and negatives
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force "donor\example\bpowned" | Out-Null
+          Copy-Item "qa\r8_h3_owned\*" "donor\example\bpowned\" -Force
+          Push-Location donor
+          try {
+            go test ./example/bpowned -count=1
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            go build -o ..\h3owned.exe ./example/bpowned
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } finally { Pop-Location }
+      - name: Install pinned Chromium for public synthetic fixture
+        shell: pwsh
+        run: |
+          python -m venv .venv
+          & ".\.venv\Scripts\python.exe" -m pip install --disable-pip-version-check "playwright==1.62.0"
+          & ".\.venv\Scripts\python.exe" -m playwright install chromium
+      - name: Run normal, omitted-ACK, wrong-cert and wrong-Origin trials
+        shell: pwsh
+        run: |
+          & ".\.venv\Scripts\python.exe" qa/h3_fault_disposition_r10.py
+      - name: Preserve synthetic browser evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: r10-h3-fault
+          path: artifacts/r10-h3-fault/
+          if-no-files-found: warn
+          retention-days: 7
