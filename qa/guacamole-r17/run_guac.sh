@@ -64,14 +64,21 @@ docker run -d --name r17-guacamole --network r17-internal \
 # Run configuration syntax and upstream name-resolution checks in a
 # one-shot container before launching the long-lived proxy. Docker exec on
 # an exited container otherwise reports a misleading OCI namespace error.
+# Run the official nginx binary as its non-root uid. The default root
+# entrypoint tries to chown /var/cache/nginx, which correctly fails under
+# cap-drop ALL. Keep all temp files inside bounded noexec /tmp instead.
 docker run --rm --network r17-internal \
-  --cap-drop ALL --security-opt no-new-privileges \
+  --user 101:101 --entrypoint nginx --cap-drop ALL \
+  --security-opt no-new-privileges --read-only \
+  --tmpfs /tmp:rw,noexec,nosuid,size=32m \
   -v "$PWD/qa/guacamole-r17/http_only_nginx.conf:/etc/nginx/nginx.conf:ro" \
-  nginx:1.27-alpine nginx -t
+  nginx:1.27-alpine -t
 docker run -d --name r17-http-only-proxy --network r17-internal \
-  --cap-drop ALL --security-opt no-new-privileges \
+  --user 101:101 --entrypoint nginx --cap-drop ALL \
+  --security-opt no-new-privileges --read-only \
+  --tmpfs /tmp:rw,noexec,nosuid,size=32m \
   -v "$PWD/qa/guacamole-r17/http_only_nginx.conf:/etc/nginx/nginx.conf:ro" \
-  nginx:1.27-alpine >/dev/null
+  nginx:1.27-alpine -g "daemon off;" >/dev/null
 # Docker's --internal bridge did not deliver the localhost-published port in
 # the first real GHA run. Host -> exact container bridge IP was HTTP 200.
 # No host-port publishing; fail closed if Docker cannot prove the identity.
