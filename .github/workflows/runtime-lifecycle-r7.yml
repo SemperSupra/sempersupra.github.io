@@ -1,0 +1,80 @@
+name: BrowserParity R7 Synthetic Profile Lifecycle
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - rdte/208-lifecycle-r7-public-20261209
+    paths:
+      - '.github/workflows/runtime-lifecycle-r7.yml'
+      - 'experiments/runtime-census/**'
+permissions:
+  contents: read
+concurrency:
+  group: bp-r7-lifecycle-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  lifecycle:
+    if: github.repository == 'SemperSupra/sempersupra.github.io'
+    runs-on: windows-2025
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24.22.1
+      - name: Install exact synthetic browser dependencies
+        shell: pwsh
+        run: |
+          npm ci --prefix experiments/runtime-census --ignore-scripts --no-audit --no-fund --omit=optional
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Install selected pinned Playwright browser
+        shell: pwsh
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          & .\experiments\runtime-census\node_modules\.bin\playwright.cmd install $env:ENGINE
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Observe disposable synthetic local profile
+        shell: pwsh
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          New-Item -ItemType Directory -Force -Path evidence | Out-Null
+          node --check experiments/runtime-census/observe-lifecycle.js
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          node experiments/runtime-census/observe-lifecycle.js $env:ENGINE evidence/receipt.json
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Record source, runner and receipt integrity
+        if: always()
+        shell: pwsh
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          New-Item -ItemType Directory -Force -Path evidence | Out-Null
+          $receiptHash = $null
+          if (Test-Path evidence/receipt.json) { $receiptHash = (Get-FileHash -Algorithm SHA256 evidence/receipt.json).Hash.ToLowerInvariant() }
+          $meta = [ordered]@{
+            classification = 'PUBLIC_SYNTHETIC_BROWSER_PROFILE'
+            engine = $env:ENGINE
+            workflowSource = $env:GITHUB_SHA
+            runId = $env:GITHUB_RUN_ID
+            runAttempt = $env:GITHUB_RUN_ATTEMPT
+            node = (node --version)
+            playwright = (node -p "require('./experiments/runtime-census/node_modules/playwright/package.json').version")
+            runner = 'windows-2025'
+            receiptSha256 = $receiptHash
+          }
+          $meta | ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8 evidence/provenance.json
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: r7-lifecycle-${{ matrix.engine }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 7
