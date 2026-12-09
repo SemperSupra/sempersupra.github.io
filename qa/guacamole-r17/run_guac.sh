@@ -33,7 +33,9 @@ xml=f'''<user-mapping>
       <protocol>vnc</protocol>
       <param name="hostname">r17-vnc</param>
       <param name="port">5900</param>
-      <param name="disable-clipboard">true</param>
+      <param name="disable-copy">true</param>
+      <param name="disable-paste">true</param>
+      <param name="read-only">true</param>
       <param name="enable-sftp">false</param>
     </connection>
   </authorize>
@@ -43,6 +45,8 @@ xml=f'''<user-mapping>
 (root/'user-mapping.xml').chmod(0o644)
 (root/'guacamole.properties').chmod(0o644)
 PY
+python3 qa/guacamole-r17/policy_r19.py --selftest
+python3 qa/guacamole-r17/policy_r19.py "$secret/user-mapping.xml"
 # Docker bridge intentionally internal; only webapp published on localhost.
 docker network create --driver bridge --internal r17-internal >/dev/null
 docker run -d --name r17-vnc --network r17-internal \
