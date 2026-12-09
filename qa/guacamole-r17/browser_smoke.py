@@ -40,12 +40,28 @@ def visit(browser, mode, creds):
         username.wait_for(state='visible',timeout=15000)
         username.fill(creds['username']);password.fill(creds['password'])
         password.press('Enter')
-        entry=page.get_by_text('Synthetic RFB',exact=True).first
-        entry.wait_for(state='visible',timeout=20000)
-        entry.click()
-        page.wait_for_timeout(2500)
-        canvas_count=page.locator('canvas').count()
-        assert canvas_count>0,'Guacamole graphical canvas not present'
+        # Guacamole 1.6.0 may automatically enter the sole authorized
+        # connection. A hidden client-panel <h3> carries the same title, so
+        # generic get_by_text().first incorrectly selects that hidden node.
+        # Source: apache/guacamole-client@1.6.0 home/templates/connection.html
+        # exposes a.home-connection > span.name as the actionable home link.
+        page.wait_for_function("""() => Boolean(
+            document.querySelector('a.home-connection')
+            || document.querySelector('.client-view'))""",timeout=20000)
+        home=page.locator('a.home-connection').filter(has_text='Synthetic RFB')
+        if home.count():
+            home.first.wait_for(state='visible',timeout=10000)
+            home.first.click()
+            route='VISIBLE_HOME_CONNECTION'
+        else:
+            assert page.locator('.client-view').count()>0,'Neither authorized home entry nor active client view'
+            route='GUACAMOLE_AUTO_ENTERED_SINGLE_CONNECTION'
+        print('GUAC_R18_NAVIGATION',json.dumps({'mode':mode,'route':route}),flush=True)
+        display=page.locator('canvas:visible').first
+        display.wait_for(state='visible',timeout=20000)
+        page.wait_for_timeout(1500)
+        canvas_count=page.locator('canvas:visible').count()
+        assert canvas_count>0,'Guacamole visible graphics canvas not present'
         filepath=OUT/f'guacamole-{mode}.png'
         page.screenshot(path=str(filepath),full_page=False)
         tunnel_ws=[u for u in events['websockets'] if 'websocket-tunnel' in u]
