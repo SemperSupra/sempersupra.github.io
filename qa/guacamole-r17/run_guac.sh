@@ -99,4 +99,16 @@ PYDIAG
 fi
 python3 -m pip install --disable-pip-version-check 'playwright==1.62.0' >/dev/null
 python3 -m playwright install --with-deps chromium >/dev/null
-python3 qa/guacamole-r17/browser_smoke.py
+# Child processes isolate transport modes and bound otherwise hanging
+# browser/Guacamole teardown. Every mode emits a checkpoint before teardown.
+python3 qa/guacamole-r17/merge_r19.py --selftest
+for mode in websocket http-fallback; do
+  echo "GUAC_R19_MODE_BEGIN $mode"
+  set +e
+  timeout --signal=TERM --kill-after=5s 110s python3 -u qa/guacamole-r17/browser_r19.py --mode "$mode"
+  rc=$?
+  set -e
+  echo "$mode:$rc" >> "$out/mode-exits.txt"
+  echo "GUAC_R19_MODE_EXIT $mode $rc"
+done
+python3 qa/guacamole-r17/merge_r19.py --out "$out"
