@@ -78,6 +78,50 @@ class FixtureNegativeTests(unittest.TestCase):
             thread.join(timeout=3)
             server.server_close()
 
+    def test_r16_duplicate_security_headers_fail_closed(self):
+        # Actual socket requests; an HTTPMessage.get() single-value result
+        # must not hide another Host/Origin/upgrade/key/version header.
+        import socket
+        server=x.ThreadingHTTPServer(('127.0.0.1',0),x.Handler)
+        server.daemon_threads=True
+        thread=threading.Thread(target=server.serve_forever,daemon=True)
+        thread.start()
+        port=server.server_address[1]
+        host=f'127.0.0.1:{port}'
+        base=[
+            ('Host',host),
+            ('Origin',f'http://{host}'),
+            ('Upgrade','websocket'),
+            ('Connection','Upgrade'),
+            ('Sec-WebSocket-Version','13'),
+            ('Sec-WebSocket-Key',base64.b64encode(bytes(16)).decode('ascii')),
+        ]
+        variants=[
+            ('duplicate-host','/read',[('Host','elsewhere.example')],403),
+            ('duplicate-origin','/ws',[('Origin','http://elsewhere.test')],403),
+            ('duplicate-key','/ws',[('Sec-WebSocket-Key',base64.b64encode(bytes(range(16))).decode('ascii'))],400),
+            ('duplicate-version','/ws',[('Sec-WebSocket-Version','12')],400),
+            ('duplicate-upgrade','/ws',[('Upgrade','not-websocket')],400),
+            ('duplicate-connection','/ws',[('Connection','keep-alive')],400),
+        ]
+        try:
+            for label,path,extra,want in variants:
+                with self.subTest(label=label):
+                    headers=base+extra if path=='/ws' else [base[0]]+extra
+                    request=(f'GET {path} HTTP/1.1\r\n'+
+                             ''.join(f'{name}: {value}\r\n' for name,value in headers)+
+                             '\r\n').encode('ascii')
+                    with socket.create_connection(('127.0.0.1',port),timeout=3) as sock:
+                        sock.sendall(request)
+                        with sock.makefile('rb') as stream:
+                            line=stream.readline().decode('ascii').strip()
+                    self.assertTrue(line.startswith('HTTP/1.1 '),line)
+                    self.assertEqual(int(line.split(' ')[1]),want,label)
+        finally:
+            server.shutdown()
+            thread.join(timeout=3)
+            server.server_close()
+
     def test_bad_opcodes_refused(self):
         with self.assertRaises(ValueError):
             x.parse_client_frame(io.BytesIO(b'\x82\x81\x00\x00\x00\x00x'))
