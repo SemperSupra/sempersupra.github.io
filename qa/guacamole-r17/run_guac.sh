@@ -61,7 +61,37 @@ for _ in $(seq 1 80); do
  if curl -fsS --max-time 2 http://127.0.0.1:8080/guacamole/ >/dev/null 2>&1; then ready=true; break; fi
  sleep 2
 done
-if [ "$ready" != true ]; then echo 'GUACAMOLE_NOT_READY' >&2; docker ps -a; exit 1;fi
+if [ "$ready" != true ]; then
+ echo 'FIRST_RED_GUACAMOLE_NOT_READY'
+ docker ps -a --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
+ python3 - <<'PYDIAG'
+import subprocess,json,pathlib,re,urllib.request
+secret=json.loads(pathlib.Path('.r17-guac-secret/auth.json').read_text())['password']
+for name in ('r17-guacamole','r17-guacd','r17-vnc'):
+ try:
+  info=json.loads(subprocess.check_output(['docker','inspect',name],text=True))[0]
+  nets=info.get('NetworkSettings',{}).get('Networks',{})
+  print('CONTAINER_STATE',name,info['State']['Status'],info['State'].get('Health',{}).get('Status','UNKNOWN'))
+  print('PORT_BINDINGS',name,info.get('HostConfig',{}).get('PortBindings'))
+  for net,details in nets.items():print('NETWORK_BINDING',name,net,details.get('IPAddress','NONE'))
+  logs=subprocess.run(['docker','logs','--tail','60',name],text=True,capture_output=True,timeout=5)
+  filtered=[line.replace(secret,'[REDACTED]')[:220] for line in (logs.stdout+'\n'+logs.stderr).splitlines()
+            if re.search('error|exception|warning|severe|startup|listening|tomcat|failed',line,re.I)]
+  print('LOG_DIAGNOSTICS',name,filtered[-12:])
+ except Exception as e:print('DIAGNOSTIC_UNAVAILABLE',name,type(e).__name__)
+try:
+ with urllib.request.urlopen('http://127.0.0.1:8080/guacamole/',timeout=2) as r:
+  print('HOST_LOOPBACK_DIAG',r.status)
+except Exception as e:print('HOST_LOOPBACK_DIAG',type(e).__name__)
+try:
+ addr=json.loads(subprocess.check_output(['docker','inspect','r17-guacamole'],text=True))[0]['NetworkSettings']['Networks']['r17-internal']['IPAddress']
+ with urllib.request.urlopen(f'http://{addr}:8080/guacamole/',timeout=2) as r:print('HOST_BRIDGE_IP_DIAG',r.status)
+except Exception as e:print('HOST_BRIDGE_IP_DIAG',type(e).__name__)
+PYDIAG
+ # Test reachability within the isolated Docker bridge, without exposing ports.
+ docker run --rm --network r17-internal python:3.13-alpine python -c "import urllib.request; print('PEER_INTERNAL_HTTP',urllib.request.urlopen('http://r17-guacamole:8080/guacamole/',timeout=4).status)" || true
+ exit 1
+fi
 python3 -m pip install --disable-pip-version-check 'playwright==1.62.0' >/dev/null
 python3 -m playwright install --with-deps chromium >/dev/null
 python3 qa/guacamole-r17/browser_smoke.py
