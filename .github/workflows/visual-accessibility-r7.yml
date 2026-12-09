@@ -1,0 +1,44 @@
+name: BrowserParity R7 Public Visual and Accessibility Multiengine
+on:
+  push:
+    branches:
+      - rdte/208-visual-a11y-r7-20261209
+    paths:
+      - 'qa/visual_accessibility_r7.py'
+      - '.github/workflows/visual-accessibility-r7.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-browser-matrix:
+    if: github.repository == 'SemperSupra/sempersupra.github.io'
+    runs-on: windows-2025
+    timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+    env:
+      BP_TEST_ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install pinned disposable browser
+        shell: pwsh
+        run: |
+          python -m venv .venv
+          & ".\.venv\Scripts\python.exe" -m pip install --disable-pip-version-check "playwright==1.62.0"
+          & ".\.venv\Scripts\python.exe" -m playwright install "$env:BP_TEST_ENGINE"
+      - name: Test accessible DOM focus localization and first fold
+        shell: pwsh
+        run: |
+          & ".\.venv\Scripts\python.exe" qa/visual_accessibility_r7.py
+      - name: Preserve synthetic screenshots and receipt
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: r7-visual-accessibility-${{ matrix.engine }}
+          path: artifacts/r7-accessibility/
+          if-no-files-found: warn
+          retention-days: 7
