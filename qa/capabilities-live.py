@@ -79,6 +79,27 @@ with sync_playwright() as pw:
             return {'groups': 8, 'features': 100, 'initial_results': 'NOT_RUN'}
         check('Eight groups and 100 initially untested features', catalog)
 
+        def unrun_readiness():
+            page.locator('#readiness-btn').click()
+            assert page.locator('#readiness-list li').count() == 10
+            assert all('INSUFFICIENT_EVIDENCE' in x for x in page.locator('#readiness-list li').all_text_contents())
+            assert 'no deployment or authorization' in page.locator('#readiness-status').inner_text()
+            return {'profiles': 10, 'initial_readiness': 'INSUFFICIENT_EVIDENCE', 'authorization': 'NOT_EVALUATED'}
+        check('Readiness never promotes an unrun API inventory', unrun_readiness)
+
+        def localization():
+            page.locator('#capability-language').select_option('de')
+            assert page.locator('html').get_attribute('lang') == 'de'
+            assert 'SPA/PWA-Laufzeitfähigkeiten' in page.locator('h1').inner_text()
+            assert 'JavaScript und Ausführung' in page.locator('details.feature-group > summary').first.inner_text()
+            page.locator('#capability-language').select_option('th')
+            assert page.locator('html').get_attribute('lang') == 'th'
+            assert 'สำรวจความสามารถ' in page.locator('h1').inner_text()
+            page.locator('#capability-language').select_option('en')
+            assert page.locator('html').get_attribute('lang') == 'en'
+            return {'languages': ['en','de','th'], 'group_label_translated': True}
+        check('English/German/Thai controls and group localization', localization)
+
         def consent_state():
             assert not page.locator('#storage-consent').is_checked()
             assert page.locator('#storage-btn').is_disabled()
@@ -129,6 +150,17 @@ with sync_playwright() as pw:
             # Never enumerate user data; synthetic disposable profile created by this run.
             return {'temporary_storage_verified':expected,'cleanup':'reported verified by in-page test'}
         check('Opt-in synthetic temporary storage roundtrips and cleanup', storage)
+
+        def assessed_readiness():
+            page.locator('#readiness-btn').click()
+            texts = page.locator('#readiness-list li').all_text_contents()
+            assert len(texts) == 10
+            assert any('WASM compute in worker' in x and 'BOUNDED_PRIMITIVES_VERIFIED' in x for x in texts), texts
+            assert any('Offline-capable PWA' in x and 'NEEDS_WORKLOAD_QUALIFICATION' in x for x in texts), texts
+            assert 'no deployment or authorization' in page.locator('#readiness-status').inner_text()
+            return {'profiles': len(texts), 'wasm_compute': 'BOUNDED_PRIMITIVES_VERIFIED',
+                    'offline_pwa': 'NEEDS_WORKLOAD_QUALIFICATION'}
+        check('Profile advisory distinguishes bounded probes from PWA workload', assessed_readiness)
 
         def no_permissions():
             assert page.evaluate('navigator.serviceWorker.controller === null')
