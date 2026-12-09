@@ -1,0 +1,42 @@
+name: BrowserParity R17 Guacamole Isolated Synthetic Qualification
+on:
+  push:
+    branches:
+      - rdte/208-guacamole-public-synthetic-20261209
+    paths:
+      - '.github/workflows/guacamole-r17.yml'
+      - 'qa/guacamole-r17/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: bp-r17-guac-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  actual-guacamole-synthetic:
+    if: github.repository == 'SemperSupra/sempersupra.github.io'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Native no-auth RFB target selftest (localhost only)
+        run: python3 qa/guacamole-r17/synthetic_rfb.py --selftest
+      - name: Source-only Python safety and receipt preflight
+        run: |
+          python3 -m py_compile qa/guacamole-r17/synthetic_rfb.py qa/guacamole-r17/browser_r19.py qa/guacamole-r17/merge_r19.py qa/guacamole-r17/policy_r19.py
+          python3 qa/guacamole-r17/merge_r19.py --selftest
+          python3 qa/guacamole-r17/policy_r19.py --selftest
+          python3 qa/guacamole-r17/test_frame_rate_r20.py
+          python3 qa/guacamole-r17/test_input_sensor_r21.py
+      - name: Run Docker-isolated actual Guacamole 1.6.0 and guacd plus synthetic RFB
+        run: bash qa/guacamole-r17/run_guac.sh
+      - name: Preserve synthetic-only evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: r17-guacamole-public-synthetic-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/guac-r17/
+          if-no-files-found: warn
+          retention-days: 5
