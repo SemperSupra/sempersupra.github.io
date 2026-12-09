@@ -32,7 +32,7 @@ def check(name, run):
 
 
 def read(page):
-    return json.loads(page.locator('#capabilities-report').inner_text())
+    return json.loads(page.locator('#capabilities-report').text_content())
 
 
 def status(page, item):
