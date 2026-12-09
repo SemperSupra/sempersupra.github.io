@@ -1,0 +1,36 @@
+name: Public BrowserParity R2 Runtime Envelope Lab
+on:
+  push:
+    branches:
+      - rdte/208-runtime-envelope-lab-20261209
+    paths:
+      - 'qa/runtime-envelope-r2.py'
+      - '.github/workflows/runtime-envelope-r2.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-chromium:
+    if: github.repository == 'SemperSupra/sempersupra.github.io'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install pinned browser
+        run: |
+          python3 -m venv .venv
+          .venv/bin/python -m pip install --disable-pip-version-check 'playwright==1.62.0'
+          .venv/bin/python -m playwright install --with-deps chromium
+      - name: Observe public synthetic runtime
+        run: |
+          .venv/bin/python qa/runtime-envelope-r2.py
+      - name: Upload public-scope receipts
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: runtime-envelope-r2
+          path: artifacts/runtime-envelope-r2/
+          if-no-files-found: warn
+          retention-days: 7
