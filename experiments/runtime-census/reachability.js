@@ -44,14 +44,16 @@
     {id:'myimr', name:'MyIMR / ASIMS', url:'https://asimsimr.health.mil/imr/MyIMR.aspx'},
     {id:'advana', name:'ADVANA', url:'https://advana.data.mil/'},
     {id:'genai-mil', name:'GenAI.mil', url:'https://genai.mil/'},
-    {id:'asksage', name:'Ask Sage (approved work tenant)', url:null}
+    {id:'asksage', name:'Ask Sage (approved work tenant)', url:null},
+    {id:'dod-safe', name:'DoD SAFE — unclassified file exchange (no uploads in census)', url:'https://safe.apps.mil/'},
+    {id:'dodiis-dots', name:'DoDIIS DOTS — one-way cross-domain transfer (no uploads in census)', url:'https://dots.dodiis.mil/webtransfer/#/'}
   ].map(t => Object.freeze({...t, group:'work'})));
   const TARGETS = Object.freeze([...PUBLIC_TARGETS, ...WORK_TARGETS]);
   // These are OPERATOR-REPORTED hypotheses, NOT verified NIPR-only classifications.
   const RESTRICTED_CANDIDATES = Object.freeze([
     'genai-mil','dod365-powerapps','dod365-powerapps-player','dod365-powerapps-maker',
     'dod365-powerautomate','dod365-powerbi','dod365-powerbi-workspace',
-    'dod365-dataverse','dod365-powerplatform-admin','nipr-work-webui'
+    'dod365-dataverse','dod365-powerplatform-admin','nipr-work-webui','dodiis-dots'
   ]);
   const CONTEXTS = Object.freeze(['UNSPECIFIED','OPEN_INTERNET','MENLO_WORKSTATION','DIRECT_NIPR']);
   const NAV = Object.freeze(['UNKNOWN', 'REACHABLE', 'BLOCKED', 'INCONCLUSIVE']);
@@ -68,7 +70,7 @@
       sitesTitle: 'Manual site observations',
       sitesHelp: 'Open one site at a time, return here, and record what you actually observed. Do not edit or submit account data merely to test interaction.',
       workTitle: 'DoD / DAF work applications — manual observation only',
-      workHelp: 'Only use these links where permitted. The census NEVER fetches work-system URLs or inspects authentication. For tenant-specific sites, use your approved bookmark; record only navigation and basic UI behavior, not account, CUI or medical details. Results remain local and should not be transferred without approval.',
+      workHelp: 'Only use these links where permitted. The census NEVER fetches work-system URLs or inspects authentication. For tenant-specific sites, use your approved bookmark; record only navigation and basic UI behavior, not account, CUI or medical details. Results remain local and should not be transferred without approval. DoD SAFE is for unclassified information; DOTS is an authorized one-way cross-domain transfer service. Do not upload or transfer any files as part of this census.',
       contextTitle: 'Network and presentation context (manual selection)',
       contextHelp: 'Record observations separately for each authorized browser context. Switching context never tests or accesses a site. NIPR-required is only a hypothesis until independently established; a failed connection can also mean authentication or browser policy.',
       UNSPECIFIED: 'Not specified', OPEN_INTERNET: 'Authorized Internet browser', MENLO_WORKSTATION: 'Menlo on work computer', DIRECT_NIPR: 'Authorized direct NIPR browser',
@@ -89,7 +91,7 @@
       localButton: 'Datei derselben Herkunft prüfen', apiButton: 'Öffentliche GitHub-API prüfen (CORS)',
       sitesTitle: 'Manuelle Website-Beobachtungen', sitesHelp: 'Jeweils eine Website öffnen, zurückkehren und das tatsächlich Beobachtete erfassen. Keine Kontodaten nur zu Testzwecken ändern.',
       workTitle: 'DoD-/DAF-Dienstanwendungen – nur manuelle Beobachtung',
-      workHelp: 'Nur soweit erlaubt öffnen. Diese Seite stellt keine Anfragen an Dienstanwendungen und prüft keine Anmeldung. Mandantenspezifische Anwendungen über genehmigte Lesezeichen öffnen. Nur Navigation/Bedienbarkeit beurteilen; keine Konto-, CUI- oder Gesundheitsdaten erfassen oder ohne Genehmigung weitergeben.',
+      workHelp: 'Nur soweit erlaubt öffnen. Diese Seite stellt keine Anfragen an Dienstanwendungen und prüft keine Anmeldung. Mandantenspezifische Anwendungen über genehmigte Lesezeichen öffnen. Nur Navigation/Bedienbarkeit beurteilen; keine Konto-, CUI- oder Gesundheitsdaten erfassen oder ohne Genehmigung weitergeben. DoD SAFE nur für nicht eingestufte Informationen; DOTS nur für genehmigte Einwegübertragung zwischen Sicherheitsdomänen. Bei diesem Test keine Dateien hochladen oder übertragen.',
       contextTitle: 'Netz- und Browserkontext (manuelle Auswahl)',
       contextHelp: 'Beobachtungen je genehmigtem Browserkontext getrennt erfassen. Der Wechsel führt keine Netzwerkanfrage aus. NIPR-Abhängigkeit ist unbestätigt; Fehler können auch durch Anmeldung oder Richtlinien entstehen.',
       UNSPECIFIED: 'Nicht angegeben', OPEN_INTERNET: 'Genehmigter Internetbrowser', MENLO_WORKSTATION: 'Menlo auf dem Dienstrechner', DIRECT_NIPR: 'Genehmigter direkter NIPR-Browser',
@@ -110,7 +112,7 @@
       localButton: 'ทดสอบไฟล์ต้นทางเดียวกัน', apiButton: 'ทดสอบ GitHub API สาธารณะ (CORS)',
       sitesTitle: 'บันทึกผลการเปิดเว็บไซต์ด้วยตนเอง', sitesHelp: 'เปิดครั้งละเว็บไซต์ จากนั้นกลับมาบันทึกสิ่งที่พบจริง ไม่ต้องแก้ไขข้อมูลบัญชีเพื่อทดสอบ',
       workTitle: 'เว็บไซต์งาน DoD / DAF — บันทึกผลด้วยตนเองเท่านั้น',
-      workHelp: 'เปิดเฉพาะเมื่อได้รับอนุญาต หน้านี้ไม่ส่งคำขอไปยังเว็บไซต์งานและไม่ตรวจสอบบัญชี ใช้บุ๊กมาร์กที่ได้รับอนุมัติสำหรับเว็บไซต์เฉพาะหน่วยงาน บันทึกเพียงการเปิดและการใช้งานพื้นฐาน ห้ามบันทึกข้อมูลบัญชี CUI หรือข้อมูลสุขภาพ และห้ามส่งผลออกไปโดยไม่ได้รับอนุญาต',
+      workHelp: 'เปิดเฉพาะเมื่อได้รับอนุญาต หน้านี้ไม่ส่งคำขอไปยังเว็บไซต์งานและไม่ตรวจสอบบัญชี ใช้บุ๊กมาร์กที่ได้รับอนุมัติสำหรับเว็บไซต์เฉพาะหน่วยงาน บันทึกเพียงการเปิดและการใช้งานพื้นฐาน ห้ามบันทึกข้อมูลบัญชี CUI หรือข้อมูลสุขภาพ และห้ามส่งผลออกไปโดยไม่ได้รับอนุญาต DoD SAFE ใช้สำหรับข้อมูลที่ไม่จัดชั้นความลับ และ DOTS เป็นบริการโอนข้ามโดเมนทางเดียวที่ต้องได้รับอนุญาต ห้ามอัปโหลดหรือโอนไฟล์เป็นส่วนหนึ่งของการตรวจสอบนี้',
       contextTitle: 'บริบทเครือข่ายและเบราว์เซอร์ (เลือกด้วยตนเอง)',
       contextHelp: 'บันทึกผลแยกตามเบราว์เซอร์ที่ได้รับอนุญาต การสลับบริบทไม่เรียกเว็บไซต์อื่น เงื่อนไข NIPR เป็นเพียงข้อสันนิษฐาน ข้อผิดพลาดอาจเกิดจากการเข้าสู่ระบบหรือนโยบาย',
       UNSPECIFIED: 'ไม่ระบุ', OPEN_INTERNET: 'เบราว์เซอร์อินเทอร์เน็ตที่อนุญาต', MENLO_WORKSTATION: 'Menlo บนเครื่องทำงาน', DIRECT_NIPR: 'เบราว์เซอร์ NIPR ที่อนุญาต',
