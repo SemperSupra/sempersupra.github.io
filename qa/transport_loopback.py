@@ -131,13 +131,13 @@ class Handler(BaseHTTPRequestHandler):
         if len(self.headers.get_all('Origin', [])) != 1:
             self.reply(403, 'text/plain', b'origin-rejected')
             return
+        if not canonical_ws_origin(self.headers.get('Origin'), self.server.server_address[1]):
+            self.reply(403, 'text/plain', b'origin-rejected')
+            return
         for name in ('Upgrade', 'Connection', 'Sec-WebSocket-Version', 'Sec-WebSocket-Key'):
             if len(self.headers.get_all(name, [])) != 1:
                 self.reply(400, 'text/plain', b'upgrade-required')
                 return
-        if not canonical_ws_origin(self.headers.get('Origin'), self.server.server_address[1]):
-            self.reply(403, 'text/plain', b'origin-rejected')
-            return
         if self.headers.get('Upgrade', '').lower() != 'websocket' or 'upgrade' not in self.headers.get('Connection', '').lower() or self.headers.get('Sec-WebSocket-Version') != '13':
             self.reply(400, 'text/plain', b'upgrade-required')
             return
