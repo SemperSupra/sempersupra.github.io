@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="manifest" href="manifest.webmanifest">
+  <title>BrowserParity — SPA/PWA Runtime Capability Census</title>
+  <style>
+    :root{font:16px/1.45 system-ui,-apple-system,Segoe UI,Arial,sans-serif;color-scheme:light dark}
+    body{max-width:1100px;margin:auto;padding:1rem}
+    a{color:inherit;text-underline-offset:.2rem}
+    h1{font-size:clamp(1.6rem,3vw,2.4rem);line-height:1.2;margin:.6rem 0}
+    h2{font-size:1.2rem}
+    .links{display:flex;flex-wrap:wrap;gap:.8rem;margin:.5rem 0 1rem}
+    .caution{border-inline-start:4px solid #b77900;padding:.35rem .7rem}
+    .controls{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin:1rem 0}
+    button,input{font:inherit;padding:.45rem;border-radius:.35rem}
+    button{cursor:pointer}
+    button:disabled{opacity:.55;cursor:wait}
+    .consent{display:block;border:1px solid #888;border-radius:.5rem;padding:.65rem;line-height:1.45;margin:.8rem 0}
+    #feature-filter{width:min(100%,400px);box-sizing:border-box}
+    .feature-group{border:1px solid #888;border-radius:.5rem;margin:.6rem 0;overflow:hidden}
+    .feature-group>summary{cursor:pointer;padding:.7rem;font-weight:700;background:rgba(127,127,127,.10)}
+    table{width:100%;border-collapse:collapse;font-size:.95rem}
+    th,td{padding:.5rem .65rem;text-align:left;border-top:1px solid #9996;vertical-align:top}
+    th:last-child,td:last-child{width:155px}
+    small{opacity:.7;overflow-wrap:anywhere}
+    .status{font-weight:600;overflow-wrap:anywhere;font-size:.85rem}
+    .status[data-status='VERIFIED'],.status[data-status='ENABLED']{text-decoration:underline;text-decoration-color:#227755;text-decoration-thickness:2px}
+    .status[data-status='INCONCLUSIVE'],.status[data-status='BLOCKED']{text-decoration:underline;text-decoration-style:wavy;text-decoration-color:#a56c00}
+    pre{padding:1rem;overflow:auto;max-height:24rem;border:1px solid #888;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:.5rem;font-size:.8rem}
+    [hidden]{display:none!important}
+    :focus-visible{outline:3px solid #2563eb;outline-offset:3px}
+    @media(max-width:520px){body{padding:.7rem}table{font-size:.87rem}th:last-child,td:last-child{width:100px;padding:.4rem}}
+  </style>
+  <script defer src="capabilities.js"></script>
+</head>
+<body>
+  <nav class="links"><a href="index.html">Basic runtime test</a><a href="reachability.html">Website reachability census</a></nav>
+  <h1>SPA / PWA runtime capability census</h1>
+  <p class="caution"><strong>Manual, local evidence only.</strong> No network scanning, account inspection, service-worker registration, permission prompts, credentials, or automatic results export. Do not copy work-environment results outside your organization without authorization.</p>
+  <p>Capability inventory distinguishes <strong>API presence</strong> from a successful functional test. A public browser result does not qualify Menlo. Use these checks only in an authorized environment.</p>
+  <div class="controls">
+    <button id="inventory-btn" type="button">1. Inventory APIs (read-only)</button>
+    <button id="active-btn" type="button">2. Run synthetic functional checks</button>
+    <button id="clear-btn" type="button">Clear in-page results</button>
+  </div>
+  <p>The functional checks perform small, bounded operations: same-origin fixture requests, a dedicated worker, a module load, in-memory WASM/crypto/streams, and graphics contexts. They do not contact third-party sites.</p>
+  <div class="consent">
+    <label><input id="storage-consent" type="checkbox"> I explicitly permit temporary synthetic storage writes and cleanup attempts on this origin.</label>
+    <div class="controls"><button id="storage-btn" type="button">3. Test temporary storage (opt-in)</button></div>
+    <small>Writes only isolated, randomly named synthetic keys/databases/cache entries and requests deletion immediately. A browser may nevertheless retain state if cleanup fails. No cookies are read.</small>
+  </div>
+  <p id="feature-summary" role="status" aria-live="polite"></p>
+  <label for="feature-filter">Find a feature</label>
+  <input id="feature-filter" type="search" placeholder="Filter by feature, API or category" autocomplete="off">
+  <div id="capability-groups"></div>
+  <details>
+    <summary>Local JSON result (never automatically transmitted)</summary>
+    <pre id="capabilities-report" aria-live="polite"></pre>
+  </details>
+  <p><small>Service-worker registration, installability, permissions, camera/microphone, clipboard, and other sensitive operations are inventory-only or policy-gated. Presence does not prove function, persistence or permission. No PWA installation is attempted.</small></p>
+</body>
+</html>
