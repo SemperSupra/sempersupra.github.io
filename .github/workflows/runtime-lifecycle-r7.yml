@@ -1,5 +1,6 @@
 name: BrowserParity R7 Synthetic Profile Lifecycle
 on:
+  workflow_dispatch:
   push:
     branches:
       - rdte/208-lifecycle-r7-public-20261209
