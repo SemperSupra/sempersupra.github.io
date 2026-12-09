@@ -1,0 +1,38 @@
+name: BrowserParity R11 Public Dynamic Locale Release Gate
+on:
+  push:
+    branches:
+      - rdte/208-r11-synthetic-browser-locale-20261209
+    paths:
+      - 'qa/dynamic_locale_release_r11.py'
+      - '.github/workflows/dynamic-locale-release-r11.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-de-th-dynamic-release:
+    if: github.repository == 'SemperSupra/sempersupra.github.io'
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install pinned isolated Chromium
+        shell: pwsh
+        run: |
+          python -m venv .venv
+          & ".\.venv\Scripts\python.exe" -m pip install --disable-pip-version-check "playwright==1.62.0"
+          & ".\.venv\Scripts\python.exe" -m playwright install chromium
+      - name: Verify published EN DE TH readiness strings and stable report
+        shell: pwsh
+        run: |
+          & ".\.venv\Scripts\python.exe" qa/dynamic_locale_release_r11.py
+      - name: Preserve scoped public screenshot and JSON receipt
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: r11-dynamic-locale
+          path: artifacts/r11-dynamic-locale/
+          if-no-files-found: warn
+          retention-days: 7
