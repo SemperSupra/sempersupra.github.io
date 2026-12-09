@@ -14,7 +14,9 @@
     h1{font-size:clamp(1.6rem,3vw,2.4rem);line-height:1.2;margin:.6rem 0}
     h2{font-size:1.2rem}
     .links{display:flex;flex-wrap:wrap;gap:.8rem;margin:.5rem 0 1rem}
-    .caution{border-inline-start:4px solid #b77900;padding:.35rem .7rem}
+    .caution{border-inline-start:4px solid #b77900;padding:.25rem .55rem;margin:.5rem 0}
+    .guidance{border:1px solid #888;border-radius:.45rem;padding:.45rem .65rem;margin:.55rem 0}
+    .guidance summary,.consent summary{cursor:pointer;font-weight:600}
     .controls{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin:1rem 0}
     button,input{font:inherit;padding:.45rem;border-radius:.35rem}
     button{cursor:pointer}
@@ -40,22 +42,27 @@
 <body>
   <nav class="links"><a href="index.html">Basic runtime test</a><a href="reachability.html">Website reachability census</a></nav>
   <h1>SPA / PWA runtime capability census</h1>
-  <p class="caution"><strong>Manual, local evidence only.</strong> No network scanning, account inspection, service-worker registration, permission prompts, credentials, or automatic results export. Do not copy work-environment results outside your organization without authorization.</p>
-  <p>Capability inventory distinguishes <strong>API presence</strong> from a successful functional test. A public browser result does not qualify Menlo. Use these checks only in an authorized environment.</p>
+  <p class="caution"><strong>Local, manual checks.</strong> No credentials, uploads or work-data export. Only use where authorized.</p>
+  <details class="guidance">
+    <summary>Test scope and safety instructions</summary>
+    <p>No network scanning, account inspection, service-worker registration, permission prompts, credentials, or automatic result export. Never transfer work-environment results outside your organization without authorization.</p>
+    <p>API presence is not functional verification. Public Chromium results do not qualify Menlo. All functional checks use same-origin fixtures and small in-memory operations; no third-party website requests.</p>
+    <p>Temporary storage tests require separate consent. Cleanup is attempted, but abandoned storage can remain after a forced browser termination.</p>
+  </details>
   <div class="controls">
     <button id="inventory-btn" type="button">1. Inventory APIs (read-only)</button>
     <button id="active-btn" type="button">2. Run synthetic functional checks</button>
     <button id="clear-btn" type="button">Clear in-page results</button>
   </div>
-  <p>The functional checks perform small, bounded operations: same-origin fixture requests, a dedicated worker, a module load, in-memory WASM/crypto/streams, and graphics contexts. They do not contact third-party sites.</p>
-  <div class="consent">
-    <label><input id="storage-consent" type="checkbox"> I explicitly permit temporary synthetic storage writes and cleanup attempts on this origin.</label>
-    <div class="controls"><button id="storage-btn" type="button">3. Test temporary storage (opt-in)</button></div>
-    <small>Writes only isolated, randomly named synthetic keys/databases/cache entries and requests deletion immediately. A browser may nevertheless retain state if cleanup fails. No cookies are read.</small>
-  </div>
   <p id="feature-summary" role="status" aria-live="polite"></p>
   <label for="feature-filter">Find a feature</label>
   <input id="feature-filter" type="search" placeholder="Filter by feature, API or category" autocomplete="off">
+  <details class="consent" id="storage-guide">
+    <summary>3. Temporary storage tests (opt-in)</summary>
+    <label><input id="storage-consent" type="checkbox"> I explicitly permit temporary synthetic storage writes and cleanup attempts on this origin.</label>
+    <div class="controls"><button id="storage-btn" type="button">Run temporary storage tests</button></div>
+    <small>Only isolated, randomly named keys/databases/cache entries. Deletion is requested immediately; a crash could leave remnants. No existing keys or cookies are read.</small>
+  </details>
   <div id="capability-groups"></div>
   <details>
     <summary>Local JSON result (never automatically transmitted)</summary>
