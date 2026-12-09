@@ -61,6 +61,12 @@
   const I18N = Object.freeze({
     en: {
       title: 'Reachability and interaction census',
+      cautionShort: "Manual checks only. No credentials, uploads or work-data export.",
+      contextShort: "Browser context",
+      workShort: "Work sites",
+      sitesShort: "Public sites",
+      guideTitle: "How it works and safety details",
+      workGuideTitle: "Work-site instructions",
       intro: 'Public-site, operator-confirmed navigation tests. A link click does not prove a site loaded. Only you can assess a separate site’s interface.',
       caution: 'Use only where permitted. Opening a site may reuse your existing login on that site. No account data is read, and results stay in this page. Do not transfer work-browser results outside your organization without authorization.',
       localTitle: 'Explicit local and CORS checks',
@@ -84,6 +90,12 @@
     },
     de: {
       title: 'Erreichbarkeits- und Interaktionsprüfung',
+      cautionShort: "Nur manuelle Tests. Keine Zugangsdaten, Uploads oder Weitergabe von Dienstdaten.",
+      contextShort: "Browserkontext",
+      workShort: "Dienstseiten",
+      sitesShort: "Öffentliche Seiten",
+      guideTitle: "Hinweise und Sicherheitsregeln",
+      workGuideTitle: "Hinweise zu Dienstseiten",
       intro: 'Manuell bestätigte Navigation zu öffentlichen Websites. Das Anklicken eines Links beweist nicht, dass die Seite geladen wurde.',
       caution: 'Nur verwenden, soweit erlaubt. Externe Websites können bereits bestehende Anmeldungen nutzen. Keine Kontodaten werden gelesen oder Ergebnisse versendet. Daten aus Arbeitsbrowsern nicht ohne Genehmigung weitergeben.',
       localTitle: 'Lokale und CORS-Prüfungen auf Klick',
@@ -105,6 +117,12 @@
     },
     th: {
       title: 'ตรวจสอบการเข้าถึงและการโต้ตอบเว็บไซต์',
+      cautionShort: "ทดสอบด้วยตนเองเท่านั้น ห้ามใส่ข้อมูลเข้าระบบ อัปโหลด หรือส่งข้อมูลที่ทำงานออกไป",
+      contextShort: "บริบทเบราว์เซอร์",
+      workShort: "เว็บไซต์งาน",
+      sitesShort: "เว็บไซต์สาธารณะ",
+      guideTitle: "คำแนะนำและข้อควรระวัง",
+      workGuideTitle: "คำแนะนำสำหรับเว็บไซต์งาน",
       intro: 'ทดสอบการเปิดเว็บไซต์สาธารณะโดยให้ผู้ใช้ยืนยัน การกดลิงก์ไม่ได้ยืนยันว่าเว็บไซต์โหลดสำเร็จ',
       caution: 'ใช้เฉพาะเมื่อได้รับอนุญาต เว็บไซต์ภายนอกอาจใช้การเข้าสู่ระบบเดิม ไม่มีการอ่านข้อมูลบัญชีหรือส่งผลลัพธ์ออกไป ห้ามส่งข้อมูลจากเบราว์เซอร์ที่ทำงานโดยไม่ได้รับอนุญาต',
       localTitle: 'ทดสอบภายในเว็บไซต์และ CORS เมื่อกดปุ่ม',
