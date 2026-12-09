@@ -38,6 +38,16 @@ class FixtureNegativeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             x.parse_client_frame(io.BytesIO(b'\x81\x81\x11'))
 
+    def test_duplicate_keys_and_non_objects_rejected(self):
+        with self.assertRaisesRegex(ValueError,'duplicate'):
+            x.strict_ws_json('{"kind":"SUBSCRIBE","kind":"SUBSCRIBE","generation":"lab-001","id":"fixture-1"}')
+        with self.assertRaisesRegex(ValueError,'expected object'):
+            x.strict_ws_json('["SUBSCRIBE"]')
+
+    def test_fragmented_or_reserved_opcode_refused(self):
+        with self.assertRaises(ValueError):
+            x.parse_client_frame(io.BytesIO(b'\x41\x81\x00\x00\x00\x00x'))
+
     def test_bad_opcodes_refused(self):
         with self.assertRaises(ValueError):
             x.parse_client_frame(io.BytesIO(b'\x82\x81\x00\x00\x00\x00x'))
