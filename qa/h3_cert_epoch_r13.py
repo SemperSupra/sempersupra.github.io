@@ -27,14 +27,33 @@ def trial(browser,name,stale=None):
   if page.evaluate("typeof WebTransport")!="function":raise AssertionError("Chromium WebTransport API unavailable")
   if page.locator("#status").inner_text()!="NOT_RUN":raise AssertionError("unexpected startup transport effect")
   if stale is not None:
-   page.locator("#cert-hash").evaluate("(el,hash) => {el.value=hash;}",base64.b64encode(stale).decode().rstrip("="))
+   # RED source flaw was editing input.value after the fixture's const certHash
+   # had captured the original hash. Construct the actual transport with the
+   # exact stale SHA-256 pin instead; no fixture hidden-state indirection.
+   verdict=page.evaluate("""async (encoded) => {
+     const pin=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
+     let t, timer;
+     try {
+       t=new WebTransport('https://127.0.0.1:6121/webtransport',
+         {serverCertificateHashes:[{algorithm:'sha-256',value:pin}]});
+       t.closed.catch(()=>{});
+       return await Promise.race([
+         t.ready.then(()=>({phase:'UNEXPECTED_READY'}),e=>({phase:'REJECTED',reason:e?.name||'UNKNOWN'})),
+         new Promise(resolve=>{timer=setTimeout(()=>resolve({phase:'PENDING'}),4000);})
+       ]);
+     }catch(e){return {phase:'CONSTRUCTOR_FAILED',reason:e?.name||'UNKNOWN'};}
+     finally{clearTimeout(timer);try{t?.close({closeCode:0,reason:'synthetic-negative'});}catch(e){}}
+   }""",base64.b64encode(stale).decode().rstrip("="))
+   if verdict.get("phase")!="REJECTED":
+    raise AssertionError("STALE_PIN_NOT_EXPLICITLY_REJECTED:"+str(verdict.get("phase")))
+   return {"name":name,"status":"PASS","result":"EXPLICIT_CERT_PIN_REJECTED",
+           "errorClass":verdict.get("reason")}
   page.locator("#connect").click()
-  expected="REJECTED" if stale is not None else "VERIFIED_STREAM_DATAGRAM"
   page.wait_for_function(
-   "(value) => document.querySelector('#status')?.textContent?.trim() === value",
-   arg=expected,timeout=14000)
+   "() => document.querySelector('#status')?.textContent?.trim() === 'VERIFIED_STREAM_DATAGRAM'",
+   timeout=14000)
   actual=page.locator("#status").inner_text().strip()
-  if actual!=expected:raise AssertionError("unexpected WebTransport fixture result")
+  if actual!="VERIFIED_STREAM_DATAGRAM":raise AssertionError("unexpected positive transport state")
   return {"name":name,"status":"PASS","result":actual}
  finally:ctx.close()
 def record(browser,name,stale=None):
@@ -63,6 +82,7 @@ def main():
      receipt["cases"].append({"name":"epoch_certificate_rotation","status":"PASS","result":"ROTATED"})
      print("PASS epoch_certificate_rotation",flush=True)
     record(browser,"epoch_2_stale_hash_rejected",stale=h1)
+    record(browser,"epoch_2_zero_invalid_hash_rejected",stale=bytes(32))
     record(browser,"epoch_2_fresh_hash_accepted")
    finally:b.stop(p2)
    receipt["serverRetired"]=(p2.poll() is not None)
