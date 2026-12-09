@@ -96,7 +96,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(payload)
 
     def do_GET(self):
-        if self.headers.get('Host') != f'127.0.0.1:{self.server.server_address[1]}':
+        if len(self.headers.get_all('Host', [])) != 1 or self.headers.get('Host') != f'127.0.0.1:{self.server.server_address[1]}':
             self.reply(403, 'text/plain', b'host-rejected')
             return
         # Request paths are known synthetic fixtures, never used as proxy targets.
@@ -125,6 +125,16 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(404, 'text/plain', b'not-found')
 
     def handle_ws(self):
+        # Disallow ambiguous security-relevant header fields before parsing
+        # individual values. HTTPMessage.get() otherwise returns only one
+        # occurrence and can silently hide conflicting duplicate fields.
+        if len(self.headers.get_all('Origin', [])) != 1:
+            self.reply(403, 'text/plain', b'origin-rejected')
+            return
+        for name in ('Upgrade', 'Connection', 'Sec-WebSocket-Version', 'Sec-WebSocket-Key'):
+            if len(self.headers.get_all(name, [])) != 1:
+                self.reply(400, 'text/plain', b'upgrade-required')
+                return
         if not canonical_ws_origin(self.headers.get('Origin'), self.server.server_address[1]):
             self.reply(403, 'text/plain', b'origin-rejected')
             return
