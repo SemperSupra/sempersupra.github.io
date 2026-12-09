@@ -31,6 +31,13 @@ func TestOriginHostAndPathNegatives(t *testing.T){
   if originAllowed(r){t.Fatal("invalid origin/host/path was accepted")}
  })}
 }
+func TestBoundedDatagramAllowlist(t *testing.T){
+ if !validDatagram([]byte(expectedDatagram)){t.Fatal("known small datagram rejected")}
+ for _,bad:=range []string{"", "datagram:lab-002", "datagram-ack:lab-001", expectedDatagram+"!"}{
+  if validDatagram([]byte(bad)){t.Fatalf("invalid datagram admitted: %q",bad)}
+ }
+ if validDatagram(make([]byte,4097)){t.Fatal("oversized datagram admitted")}
+}
 func TestFreshCertificateEachCall(t *testing.T){
  a,hashA,err:=freshCertificate();if err!=nil{t.Fatal(err)}
  b,hashB,err:=freshCertificate();if err!=nil{t.Fatal(err)}

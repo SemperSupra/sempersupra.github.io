@@ -34,7 +34,23 @@ document.querySelector('#connect').addEventListener('click',async()=>{
    chunks.push(...value);
   }
   const answer=new TextDecoder().decode(new Uint8Array(chunks));
-  status.textContent=answer==='pong:lab-001'?'VERIFIED_STREAM':'WRONG_PAYLOAD';
+  if(answer!=='pong:lab-001')throw Error('wrong stream response');
+  // A QUIC datagram is never assumed to inherit stream ordering or reliability.
+  if(!transport.datagrams?.writable || !transport.datagrams?.readable)throw Error('datagram API unavailable');
+  const dgWriter=transport.datagrams.writable.getWriter();
+  try{await dgWriter.write(new TextEncoder().encode('datagram:lab-001'));}finally{dgWriter.releaseLock();}
+  const dgReader=transport.datagrams.readable.getReader();
+  let deadline;
+  let received;
+  try{
+   received=await Promise.race([
+    dgReader.read(),
+    new Promise((_,reject)=>{deadline=setTimeout(()=>reject(Error('bounded datagram timeout')),3000);})
+   ]);
+  }finally{clearTimeout(deadline);dgReader.releaseLock();}
+  if(received.done)throw Error('datagram channel closed');
+  const dgAnswer=new TextDecoder().decode(received.value);
+  status.textContent=dgAnswer==='datagram-ack:lab-001'?'VERIFIED_STREAM_DATAGRAM':'WRONG_DATAGRAM';
  }catch(_){
   status.textContent='REJECTED';
  }finally{
