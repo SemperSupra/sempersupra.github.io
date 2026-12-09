@@ -52,13 +52,18 @@ docker run -d --name r17-vnc --network r17-internal \
 docker run -d --name r17-guacd --network r17-internal \
   --cap-drop ALL --security-opt no-new-privileges guacamole/guacd:1.6.0 >/dev/null
 docker run -d --name r17-guacamole --network r17-internal \
-  -p 127.0.0.1:8080:8080 \
   -e GUACD_HOSTNAME=r17-guacd -e GUACAMOLE_HOME=/etc/guacamole \
   -v "$PWD/$secret:/etc/guacamole:ro" \
   guacamole/guacamole:1.6.0 >/dev/null
+# Docker's --internal bridge did not deliver the localhost-published port in
+# the first real GHA run. Host -> exact container bridge IP was HTTP 200.
+# No host-port publishing; fail closed if Docker cannot prove the identity.
+guac_ip=$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' r17-guacamole)
+test -n "$guac_ip"
+export GUAC_BROWSER_BASE="http://$guac_ip:8080/guacamole/"
 ready=false
 for _ in $(seq 1 80); do
- if curl -fsS --max-time 2 http://127.0.0.1:8080/guacamole/ >/dev/null 2>&1; then ready=true; break; fi
+ if curl --noproxy '*' -fsS --max-time 2 "$GUAC_BROWSER_BASE" >/dev/null 2>&1; then ready=true; break; fi
  sleep 2
 done
 if [ "$ready" != true ]; then
