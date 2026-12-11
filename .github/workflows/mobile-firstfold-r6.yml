@@ -1,0 +1,36 @@
+name: BrowserParity R6 First-fold Differential
+on:
+  push:
+    branches:
+      - rdte/208-mobile-forensics-r6-20261209
+    paths:
+      - qa/mobile_firstfold_differential.py
+      - .github/workflows/mobile-firstfold-r6.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-chromium:
+    if: github.repository == 'SemperSupra/sempersupra.github.io'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install pinned browser
+        run: |
+          python3 -m venv .venv
+          .venv/bin/python -m pip install --disable-pip-version-check 'playwright==1.62.0'
+          .venv/bin/python -m playwright install --with-deps chromium
+      - name: Exercise already deployed public page with before/after/refresh control
+        run: |
+          .venv/bin/python qa/mobile_firstfold_differential.py
+      - name: Preserve site-local screenshots and readback
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: r6-mobile-firstfold-${{ github.run_id }}
+          path: artifacts/mobile-firstfold-r6/
+          if-no-files-found: warn
+          retention-days: 7
