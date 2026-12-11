@@ -1,0 +1,30 @@
+name: BrowserParity R6 Adversarial Loopback
+on:
+  push:
+    branches:
+      - rdte/208-loopback-negative-r6-20261209
+    paths:
+      - qa/transport_fault_matrix.py
+      - .github/workflows/runtime-transport-faults.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-hostile-input:
+    if: github.repository == 'SemperSupra/sempersupra.github.io'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Run actual confined socket denial and cleanup matrix
+        run: python3 qa/transport_fault_matrix.py
+      - name: Preserve classified fixture-only receipt
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: r6-loopback-faults-${{ github.run_id }}
+          path: artifacts/r6-transport-faults/
+          if-no-files-found: warn
+          retention-days: 7
